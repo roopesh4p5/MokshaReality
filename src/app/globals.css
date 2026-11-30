@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+:root {
+  --bg-ivory: #faf8f5;
+  --bg-sand: #f3efe8;
+  --bg-charcoal: #121216;
+  --bg-charcoal-soft: #1c1c22;
+  --ink-primary: #1a1a1f;
+  --ink-muted: #5d5850;
+  --gold: #c8a46b;
+  --gold-dark: #a8834a;
+  --rose-gold: #b78478;
+  --border-warm: #e6dfd3;
+}
+
+@theme inline {
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-ivory);
+  color: var(--ink-primary);
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.luxury-card {
+  background: #ffffff;
+  border: 1px solid #e6dfd3;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.luxury-card:hover {
+  transform: translateY(-2px);
+  border-color: #c8a46b;
+  box-shadow: 0 18px 40px -16px rgba(18, 18, 22, 0.14);
+}

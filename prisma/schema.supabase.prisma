@@ -1,0 +1,307 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String         @id @default(cuid())
+  name         String
+  email        String         @unique
+  phone        String?
+  passwordHash String
+  role         String         @default("SALES_EXECUTIVE") // SUPER_ADMIN, ADMIN, SALES_MANAGER, SALES_EXECUTIVE, CONTENT_MANAGER
+  active       Boolean        @default(true)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  assignedLeads Lead[]        @relation("AssignedLeads")
+  activities   LeadActivity[]
+  siteVisits   SiteVisit[]    @relation("AssignedVisits")
+  auditLogs    AuditLog[]
+}
+
+model City {
+  id             String     @id @default(cuid())
+  name           String
+  slug           String     @unique
+  state          String
+  overview       String
+  heroImage      String
+  seoTitle       String?
+  seoDescription String?
+  displayOrder   Int        @default(0)
+  isActive       Boolean    @default(true)
+  localities     Locality[]
+  projects       Project[]
+  properties     Property[]
+}
+
+model Locality {
+  id               String     @id @default(cuid())
+  cityId           String
+  city             City       @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  name             String
+  slug             String     @unique
+  overview         String
+  avgPricePerSqft  String
+  appreciationNote String
+  metroConnectivity String
+  itParksNearby    String
+  schoolsNearby    String
+  hospitalsNearby  String
+  image            String
+  seoTitle         String?
+  seoDescription   String?
+  displayOrder     Int        @default(0)
+  isFeatured       Boolean    @default(false)
+  projects         Project[]
+  properties       Property[]
+}
+
+model Builder {
+  id                     String    @id @default(cuid())
+  name                   String
+  slug                   String    @unique
+  tagline                String
+  description            String
+  establishedYear        Int
+  completedProjectsCount Int
+  headquarters           String
+  seoTitle               String?
+  seoDescription         String?
+  isFeatured             Boolean   @default(true)
+  projects               Project[]
+}
+
+model Project {
+  id              String     @id @default(cuid())
+  title           String
+  slug            String     @unique
+  builderId       String
+  builder         Builder    @relation(fields: [builderId], references: [id])
+  cityId          String
+  city            City       @relation(fields: [cityId], references: [id])
+  localityId      String
+  locality        Locality   @relation(fields: [localityId], references: [id])
+  address         String
+  latitude        Float
+  longitude       Float
+  description     String
+  highlights      String     // JSON array of strings
+  category        String     // APARTMENT, VILLA, PLOT, COMMERCIAL, TOWNSHIP, INDEPENDENT_HOUSE
+  transactionType String     @default("BUY") // BUY, RENT, LEASE
+  status          String     // PRE_LAUNCH, NEW_LAUNCH, UNDER_CONSTRUCTION, READY_TO_MOVE
+  priceMinLakhs   Float?
+  priceMaxLakhs   Float?
+  priceDisplay    String
+  priceQualifier  String     @default("INDICATIVE") // INDICATIVE, CONFIRMED
+  configurations  String     // e.g. "2, 3 & 4 BHK"
+  bhkTags         String     // comma separated e.g. "2,3,3.5,4"
+  areaMinSqft     Int?
+  areaMaxSqft     Int?
+  totalLandArea   String?
+  towersCount     Int?
+  unitsCount      Int?
+  furnishing      String     @default("UNFURNISHED")
+  possessionDate  String?
+  reraNumber      String?
+  reraStatus      String     @default("PENDING_VERIFICATION") // VERIFIED, PENDING_VERIFICATION, NOT_APPLICABLE
+  reraSource      String?
+  reraLastChecked DateTime?
+  amenities       String     // JSON array
+  images          String     // JSON array
+  floorPlans      String     // JSON array of {title, config, areaSqft, priceNote, image}
+  brochureUrl     String?
+  nearbyLandmarks String     // JSON array of {name, category, distance}
+  isFeatured      Boolean    @default(false)
+  isLuxury        Boolean    @default(false)
+  isInvestmentPick Boolean   @default(false)
+  homepageOrder   Int        @default(100)
+  publishStatus   String     @default("PUBLISHED") // PUBLISHED, DRAFT, ARCHIVED
+  seoTitle        String?
+  seoDescription  String?
+  viewsCount      Int        @default(0)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  properties      Property[]
+  leads           Lead[]
+  siteVisits      SiteVisit[]
+}
+
+model Property {
+  id              String   @id @default(cuid())
+  title           String
+  slug            String   @unique
+  projectId       String?
+  project         Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  cityId          String
+  city            City     @relation(fields: [cityId], references: [id])
+  localityId      String
+  locality        Locality @relation(fields: [localityId], references: [id])
+  address         String
+  transactionType String   // BUY, RENT, LEASE
+  propertyType    String   // APARTMENT, VILLA, INDEPENDENT_HOUSE, PLOT, COMMERCIAL, OFFICE, SHOP
+  bhk             String?
+  areaSqft        Int
+  priceLakhs      Float
+  priceDisplay    String
+  priceQualifier  String   @default("CONFIRMED") // INDICATIVE, CONFIRMED
+  furnishing      String   @default("SEMI_FURNISHED")
+  floorNumber     String?
+  facing          String?
+  description     String
+  images          String   // JSON array
+  reraNumber      String?
+  reraStatus      String   @default("NOT_APPLICABLE")
+  isFeatured      Boolean  @default(false)
+  publishStatus   String   @default("PUBLISHED") // PUBLISHED, PENDING_REVIEW, DRAFT, ARCHIVED
+  ownerName       String?
+  ownerPhone      String?
+  ownerEmail      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Lead {
+  id                    String         @id @default(cuid())
+  leadCode              String         @unique
+  name                  String
+  phone                 String
+  normalizedPhone       String
+  email                 String?
+  city                  String?
+  preferredLocality     String?
+  budget                String?
+  propertyType          String?
+  bhk                   String?
+  interestedProjectId   String?
+  interestedProject     Project?       @relation(fields: [interestedProjectId], references: [id], onDelete: SetNull)
+  interestedProjectName String?
+  buyingTimeline        String?
+  message               String?
+  source                String         @default("CONTACT_FORM")
+  sourcePage            String?
+  utmSource             String?
+  utmMedium             String?
+  utmCampaign           String?
+  status                String         @default("NEW") // NEW, CONTACTED, QUALIFIED, SITE_VISIT_SCHEDULED, SITE_VISIT_COMPLETED, NEGOTIATION, CONVERTED, LOST_ON_HOLD
+  lostReason            String?
+  assignedToId          String?
+  assignedTo            User?          @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
+  nextFollowUp          DateTime?
+  lastInteraction       DateTime?
+  notes                 String?
+  consentAccepted       Boolean        @default(true)
+  isDuplicateFlagged    Boolean        @default(false)
+  duplicateOfId         String?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+  activities            LeadActivity[]
+  siteVisits            SiteVisit[]
+}
+
+model LeadActivity {
+  id           String   @id @default(cuid())
+  leadId       String
+  lead         Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  activityType String   // CALL, WHATSAPP, EMAIL, NOTE, STATUS_CHANGE, MERGE
+  outcome      String?
+  notes        String
+  nextAction   String?
+  createdAt    DateTime @default(now())
+}
+
+model SiteVisit {
+  id            String   @id @default(cuid())
+  projectId     String?
+  project       Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  projectName   String
+  leadId        String?
+  lead          Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  customerName  String
+  customerPhone String
+  scheduledAt   DateTime
+  assignedToId  String?
+  assignedTo    User?    @relation("AssignedVisits", fields: [assignedToId], references: [id], onDelete: SetNull)
+  status        String   @default("SCHEDULED") // SCHEDULED, COMPLETED, CANCELLED, RESCHEDULED
+  feedback      String?
+  nextStep      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model OwnerSubmission {
+  id                  String   @id @default(cuid())
+  ownerName           String
+  ownerPhone          String
+  ownerEmail          String?
+  contactPreference   String   @default("WHATSAPP_AND_CALL")
+  consentAccepted     Boolean  @default(true)
+  city                String
+  locality            String
+  address             String
+  transactionType     String   // BUY, RENT, LEASE
+  propertyType        String
+  bhk                 String?
+  areaSqft            Int
+  expectedPriceDisplay String
+  priceLakhs          Float
+  availability        String
+  description         String
+  photos              String   // JSON array
+  documentsNote       String?
+  status              String   @default("PENDING_REVIEW") // PENDING_REVIEW, APPROVED, REJECTED, NEEDS_INFO
+  adminNotes          String?
+  convertedPropertyId String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model BlogPost {
+  id              String   @id @default(cuid())
+  title           String
+  slug            String   @unique
+  category        String
+  excerpt         String
+  content         String
+  coverImage      String
+  authorName      String   @default("Neelima Gupta")
+  readTimeMinutes Int      @default(5)
+  isFeatured      Boolean  @default(false)
+  publishStatus   String   @default("PUBLISHED")
+  publishedAt     DateTime @default(now())
+  seoTitle        String?
+  seoDescription  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Testimonial {
+  id          String   @id @default(cuid())
+  clientName  String
+  clientRole  String
+  city        String
+  projectName String?
+  quote       String
+  rating      Int      @default(5)
+  isFeatured  Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName   String
+  action     String
+  entityType String
+  entityId   String
+  summary    String
+  createdAt  DateTime @default(now())
+}
