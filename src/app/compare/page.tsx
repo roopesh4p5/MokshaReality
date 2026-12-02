@@ -1,16 +1,18 @@
 import React from "react";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { buildPageMetadata } from "@/lib/seo";
 import { CompareClient } from "@/components/CompareClient";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Compare Bengaluru Projects Side-by-Side | Moksha Realty",
   description:
     "Compare up to three residential or commercial projects in Bengaluru across pricing, configurations, Karnataka RERA verification, possession, and landmarks.",
-  alternates: { canonical: "/compare" },
-};
+  path: "/compare",
+  imageAlt: "Compare Bengaluru Real Estate Projects Side-by-Side",
+});
 
 export default async function ComparePage({
   searchParams,

@@ -3,17 +3,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, Sparkles } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { buildPageMetadata } from "@/lib/seo";
 import { ProjectCard } from "@/components/ProjectCard";
 import { EnquiryForm } from "@/components/EnquiryForm";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Upcoming & Pre-Launch Projects in Bengaluru (Bangalore)",
   description:
     "Explore priority pre-launch, new-launch, luxury, and high-appreciation upcoming residential developments in Whitefield, Sarjapur Road, Hebbal & North Bangalore with transparent indicative pricing.",
-  alternates: { canonical: "/upcoming-projects" },
-};
+  path: "/upcoming-projects",
+  image: "/images/project-whitefield-towers.jpg",
+  imageAlt: "Upcoming & Pre-Launch Projects in Bengaluru — Moksha Realty",
+});
 
 export default async function UpcomingProjectsPage({
   searchParams,

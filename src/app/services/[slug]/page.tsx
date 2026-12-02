@@ -4,6 +4,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Info, MessageCircle } from "lucide-react";
 import { SERVICES_DATA, BRAND, buildWhatsAppUrl } from "@/lib/constants";
+import {
+  buildBreadcrumbJsonLd,
+  buildPageMetadata,
+  buildServiceJsonLd,
+} from "@/lib/seo";
 import { EmiCalculator } from "@/components/EmiCalculator";
 import { EnquiryForm } from "@/components/EnquiryForm";
 
@@ -19,11 +24,12 @@ export async function generateMetadata({
   const { slug } = await params;
   const service = SERVICES_DATA.find((s) => s.slug === slug);
   if (!service) return { title: "Service Not Found" };
-  return {
+  return buildPageMetadata({
     title: `${service.title} | ${BRAND.name}`,
     description: service.summary,
-    alternates: { canonical: `/services/${service.slug}` },
-  };
+    path: `/services/${service.slug}`,
+    imageAlt: `${service.title} — ${BRAND.name} Bengaluru`,
+  });
 }
 
 export default async function ServiceDetailPage({
@@ -35,8 +41,19 @@ export default async function ServiceDetailPage({
   const service = SERVICES_DATA.find((s) => s.slug === slug);
   if (!service) notFound();
 
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Home", url: "/" },
+    { name: "Services", url: "/services" },
+    { name: service.shortTitle, url: `/services/${service.slug}` },
+  ]);
+  const serviceLd = buildServiceJsonLd(service);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-12">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([breadcrumbLd, serviceLd]) }}
+      />
       <nav aria-label="Breadcrumb" className="text-xs text-[#6E685F] flex gap-1.5">
         <Link href="/" className="hover:text-[#141418]">Home</Link>
         <span>/</span>

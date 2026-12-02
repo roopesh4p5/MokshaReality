@@ -5,7 +5,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { BRAND } from "@/lib/constants";
-import { buildBreadcrumbJsonLd } from "@/lib/seo";
+import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 import { EnquiryForm } from "@/components/EnquiryForm";
 
 export const dynamic = "force-dynamic";
@@ -20,15 +20,23 @@ export async function generateMetadata({
   if (!post || post.publishStatus !== "PUBLISHED") {
     return { title: "Article Not Found" };
   }
-  return {
+  const baseMeta = buildPageMetadata({
     title: post.seoTitle || post.title,
     description: post.seoDescription || post.excerpt,
-    alternates: { canonical: `/blog/${post.slug}` },
+    path: `/blog/${post.slug}`,
+    image: post.coverImage,
+    imageAlt: post.title,
+    type: "article",
+  });
+
+  return {
+    ...baseMeta,
     openGraph: {
+      ...baseMeta.openGraph,
       type: "article",
-      title: post.seoTitle || post.title,
-      description: post.seoDescription || post.excerpt,
-      images: [{ url: post.coverImage }],
+      publishedTime: post.publishedAt.toISOString(),
+      modifiedTime: post.updatedAt.toISOString(),
+      authors: [post.authorName],
     },
   };
 }
@@ -49,11 +57,25 @@ export default async function BlogDetailPage({
     "@type": "Article",
     headline: post.title,
     description: post.excerpt,
+    url: `${BRAND.siteUrl}/blog/${post.slug}`,
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": `${BRAND.siteUrl}/blog/${post.slug}`,
+    },
     image: `${BRAND.siteUrl}${post.coverImage}`,
     author: { "@type": "Person", name: post.authorName },
-    publisher: { "@type": "Organization", name: BRAND.name },
+    publisher: {
+      "@type": "Organization",
+      "@id": `${BRAND.siteUrl}/#organization`,
+      name: BRAND.name,
+      logo: {
+        "@type": "ImageObject",
+        url: `${BRAND.siteUrl}/images/hero-luxury-residence.jpg`,
+      },
+    },
     datePublished: post.publishedAt.toISOString(),
     dateModified: post.updatedAt.toISOString(),
+    inLanguage: "en-IN",
   };
 
   const breadcrumbLd = buildBreadcrumbJsonLd([

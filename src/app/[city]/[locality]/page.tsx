@@ -5,8 +5,12 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Train, Building2, GraduationCap, HeartPulse, TrendingUp } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { BRAND } from "@/lib/constants";
-import { buildBreadcrumbJsonLd } from "@/lib/seo";
+import { BRAND, safeJsonParse } from "@/lib/constants";
+import {
+  buildBreadcrumbJsonLd,
+  buildItemListJsonLd,
+  buildPageMetadata,
+} from "@/lib/seo";
 import { ProjectCard } from "@/components/ProjectCard";
 import { EnquiryForm } from "@/components/EnquiryForm";
 
@@ -27,20 +31,26 @@ export async function generateMetadata({
     return { title: "Location Not Found" };
   }
 
-  return {
-    title:
-      locality.seoTitle ||
-      `Flats, Villas & Upcoming Projects in ${locality.name}, ${locality.city.name}`,
-    description:
-      locality.seoDescription ||
-      `Explore ${locality.name}, ${locality.city.name} real estate: avg price ${locality.avgPricePerSqft}, metro & IT park connectivity, and RERA-checked projects.`,
-    alternates: { canonical: `/${citySlug}/${localitySlug}` },
-    openGraph: {
-      title: `${locality.name}, ${locality.city.name} Real Estate Guide | ${BRAND.name}`,
-      description: locality.overview,
-      images: [{ url: locality.image }],
-    },
-  };
+  const title =
+    locality.seoTitle ||
+    `Flats, Villas & Upcoming Projects in ${locality.name}, ${locality.city.name}`;
+  const description =
+    locality.seoDescription ||
+    `Explore ${locality.name}, ${locality.city.name} real estate: avg price ${locality.avgPricePerSqft}, metro & IT park connectivity, and RERA-checked projects.`;
+
+  return buildPageMetadata({
+    title,
+    description,
+    path: `/${citySlug}/${localitySlug}`,
+    image: locality.image,
+    imageAlt: `${locality.name}, ${locality.city.name} Real Estate Guide | ${BRAND.name}`,
+    keywords: [
+      `flats in ${locality.name}`,
+      `properties in ${locality.name} ${locality.city.name}`,
+      `upcoming projects in ${locality.name}`,
+      `${locality.name} property price per sqft`,
+    ],
+  });
 }
 
 export default async function LocalityDetailPage({
@@ -76,11 +86,35 @@ export default async function LocalityDetailPage({
     { name: locality.name, url: `/${locality.city.slug}/${locality.slug}` },
   ]);
 
+  const placeLd = {
+    "@context": "https://schema.org",
+    "@type": "Place",
+    name: `${locality.name}, ${locality.city.name}`,
+    description: locality.overview,
+    url: `${BRAND.siteUrl}/${locality.city.slug}/${locality.slug}`,
+    image: `${BRAND.siteUrl}${locality.image}`,
+    containedInPlace: {
+      "@type": "City",
+      name: locality.city.name,
+    },
+  };
+
+  const listLd = buildItemListJsonLd(
+    `Properties & Projects in ${locality.name}, ${locality.city.name}`,
+    locality.projects.map((p) => ({
+      name: p.title,
+      url: `/projects/${p.slug}`,
+      image: safeJsonParse<string[]>(p.images, [locality.image])[0],
+    }))
+  );
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-12">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify([breadcrumbLd, placeLd, listLd]),
+        }}
       />
 
       {/* Breadcrumbs */}

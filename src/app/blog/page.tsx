@@ -3,15 +3,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { prisma } from "@/lib/prisma";
+import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Bengaluru Real Estate Insights, Buying Guides & RERA Updates",
   description:
     "Editorial research on upcoming Bangalore projects, micro-market investment comparisons, NRI buying rules, home loans, and Karnataka RERA verification.",
-  alternates: { canonical: "/blog" },
-};
+  path: "/blog",
+  imageAlt: "Bengaluru Real Estate Guides & RERA Updates — Moksha Realty",
+});
 
 export default async function BlogIndexPage({
   searchParams,

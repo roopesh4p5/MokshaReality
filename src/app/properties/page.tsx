@@ -5,16 +5,19 @@ import Image from "next/image";
 import { MapPin, Maximize2, MessageCircle } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { CATEGORY_LABELS, buildWhatsAppUrl, safeJsonParse } from "@/lib/constants";
+import { buildPageMetadata } from "@/lib/seo";
 import { EnquiryForm } from "@/components/EnquiryForm";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Resale Homes, Rentals & Commercial Leases in Bengaluru",
   description:
     "Explore verified resale apartments, independent villas, executive rentals, and Grade-A office leases across Whitefield, Sarjapur, Hebbal, and Kanakapura Road, Bengaluru.",
-  alternates: { canonical: "/properties" },
-};
+  path: "/properties",
+  image: "/images/interior-luxury-living.jpg",
+  imageAlt: "Verified Resale, Rental & Commercial Properties in Bengaluru",
+});
 
 export default async function PropertiesPage({
   searchParams,

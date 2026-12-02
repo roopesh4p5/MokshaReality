@@ -3,6 +3,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Building2, Award, MapPin } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { BRAND, safeJsonParse } from "@/lib/constants";
+import {
+  buildBreadcrumbJsonLd,
+  buildItemListJsonLd,
+  buildPageMetadata,
+} from "@/lib/seo";
 import { ProjectCard } from "@/components/ProjectCard";
 import { EnquiryForm } from "@/components/EnquiryForm";
 
@@ -16,11 +22,17 @@ export async function generateMetadata({
   const { slug } = await params;
   const builder = await prisma.builder.findUnique({ where: { slug } });
   if (!builder) return { title: "Developer Not Found" };
-  return {
-    title: builder.seoTitle || `${builder.name} Projects | Moksha Realty`,
+  return buildPageMetadata({
+    title: builder.seoTitle || `${builder.name} Projects in Bengaluru | ${BRAND.name}`,
     description: builder.seoDescription || builder.description,
-    alternates: { canonical: `/builders/${builder.slug}` },
-  };
+    path: `/builders/${builder.slug}`,
+    imageAlt: `${builder.name} residential and commercial developments in Bengaluru`,
+    keywords: [
+      `${builder.name} Bangalore`,
+      `${builder.name} upcoming projects`,
+      `${builder.name} flats Bengaluru`,
+    ],
+  });
 }
 
 export default async function BuilderDetailPage({
@@ -45,8 +57,43 @@ export default async function BuilderDetailPage({
 
   if (!builder) notFound();
 
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Home", url: "/" },
+    { name: "Bengaluru", url: "/bangalore" },
+    { name: builder.name, url: `/builders/${builder.slug}` },
+  ]);
+
+  const builderLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: builder.name,
+    description: builder.description,
+    url: `${BRAND.siteUrl}/builders/${builder.slug}`,
+    foundingDate: String(builder.establishedYear),
+    address: {
+      "@type": "PostalAddress",
+      addressLocality: builder.headquarters,
+      addressCountry: "IN",
+    },
+  };
+
+  const listLd = buildItemListJsonLd(
+    `${builder.name} Curated Projects`,
+    builder.projects.map((p) => ({
+      name: p.title,
+      url: `/projects/${p.slug}`,
+      image: safeJsonParse<string[]>(p.images, ["/images/hero-luxury-residence.jpg"])[0],
+    }))
+  );
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-10">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify([breadcrumbLd, builderLd, listLd]),
+        }}
+      />
       <div className="bg-[#121216] text-white rounded-3xl p-7 sm:p-10 space-y-4 border border-[#C8A46B]/30">
         <p className="text-xs uppercase tracking-[0.22em] text-[#C8A46B] font-semibold">
           Developer Profile · {builder.tagline}

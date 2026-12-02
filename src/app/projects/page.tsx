@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
+import { buildPageMetadata } from "@/lib/seo";
 import { ProjectCard } from "@/components/ProjectCard";
 import { ProjectFiltersBar } from "@/components/ProjectFiltersBar";
 import { BengaluruMapLibre } from "@/components/BengaluruMapLibre";
@@ -8,12 +9,13 @@ import { EnquiryForm } from "@/components/EnquiryForm";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Flats, Villas & Curated Projects in Bengaluru (Bangalore)",
   description:
     "Browse Karnataka RERA-verified apartments, luxury villas, plotted developments, and upcoming pre-launch projects in Whitefield, Sarjapur Road, Hebbal, Devanahalli, and Kanakapura Road.",
-  alternates: { canonical: "/projects" },
-};
+  path: "/projects",
+  imageAlt: "Curated Bengaluru Residential & Commercial Projects — Moksha Realty",
+});
 
 export default async function ProjectsPage({
   searchParams,

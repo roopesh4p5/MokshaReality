@@ -2,18 +2,37 @@ import React from "react";
 import type { Metadata } from "next";
 import { Phone, Mail, MapPin, MessageCircle, ShieldCheck } from "lucide-react";
 import { BRAND, buildWhatsAppUrl } from "@/lib/constants";
+import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 import { EnquiryForm } from "@/components/EnquiryForm";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Contact Neelima Gupta | Book a Consultation — Moksha Realty Bengaluru",
   description:
     "Connect with Neelima Gupta at Moksha Realty in Bengaluru for project shortlisting, site visits, home loans, or owner listings.",
-  alternates: { canonical: "/contact" },
-};
+  path: "/contact",
+  imageAlt: "Book a Private Advisory Consultation with Moksha Realty Bengaluru",
+});
 
 export default function ContactPage() {
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Home", url: "/" },
+    { name: "Contact", url: "/contact" },
+  ]);
+
+  const contactLd = {
+    "@context": "https://schema.org",
+    "@type": "ContactPage",
+    name: "Book a Private Advisory Consultation — Moksha Realty Bengaluru",
+    url: `${BRAND.siteUrl}/contact`,
+    mainEntity: { "@id": `${BRAND.siteUrl}/#organization` },
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-10">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([breadcrumbLd, contactLd]) }}
+      />
       <div className="space-y-2 max-w-2xl">
         <p className="text-xs uppercase tracking-[0.22em] text-[#8A6D3B] font-semibold">
           Direct Concierge

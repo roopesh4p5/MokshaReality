@@ -21,7 +21,11 @@ import {
   RERA_STATUS_LABELS,
   safeJsonParse,
 } from "@/lib/constants";
-import { buildBreadcrumbJsonLd } from "@/lib/seo";
+import {
+  buildBreadcrumbJsonLd,
+  buildPageMetadata,
+  buildProjectJsonLd,
+} from "@/lib/seo";
 import { ProjectDetailActions } from "@/components/ProjectDetailActions";
 import { BengaluruMapLibre } from "@/components/BengaluruMapLibre";
 import { EnquiryForm } from "@/components/EnquiryForm";
@@ -52,17 +56,20 @@ export async function generateMetadata({
     project.seoDescription ||
     `${project.title} by ${project.builder.name} in ${project.locality.name}, ${project.city.name}. ${project.configurations}, ${project.priceDisplay}.`;
 
-  return {
+  return buildPageMetadata({
     title,
     description,
-    alternates: { canonical: `/projects/${project.slug}` },
-    openGraph: {
-      title,
-      description,
-      url: `${BRAND.siteUrl}/projects/${project.slug}`,
-      images: [{ url: images[0] || "/images/hero-luxury-residence.jpg" }],
-    },
-  };
+    path: `/projects/${project.slug}`,
+    image: images[0] || "/images/hero-luxury-residence.jpg",
+    imageAlt: `${project.title} in ${project.locality.name}, ${project.city.name}`,
+    keywords: [
+      project.title,
+      `${project.title} ${project.locality.name}`,
+      `${project.builder.name} ${project.locality.name}`,
+      `flats in ${project.locality.name}`,
+      `${project.locality.name} ${project.city.name} real estate`,
+    ],
+  });
 }
 
 export default async function ProjectDetailPage({
@@ -118,26 +125,7 @@ export default async function ProjectDetailPage({
     { name: project.title, url: `/projects/${project.slug}` },
   ]);
 
-  const listingLd = {
-    "@context": "https://schema.org",
-    "@type": "Residence",
-    name: project.title,
-    description: project.description,
-    url: `${BRAND.siteUrl}/projects/${project.slug}`,
-    image: images.map((img) => `${BRAND.siteUrl}${img}`),
-    address: {
-      "@type": "PostalAddress",
-      streetAddress: project.address,
-      addressLocality: project.locality.name,
-      addressRegion: project.city.state,
-      addressCountry: "IN",
-    },
-    geo: {
-      "@type": "GeoCoordinates",
-      latitude: project.latitude,
-      longitude: project.longitude,
-    },
-  };
+  const listingLd = buildProjectJsonLd(project, images, amenities);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-10">

@@ -4,18 +4,48 @@ import Image from "next/image";
 import Link from "next/link";
 import { ShieldCheck, Phone, Mail, MessageCircle, CheckCircle2 } from "lucide-react";
 import { BRAND, buildWhatsAppUrl } from "@/lib/constants";
+import {
+  buildBreadcrumbJsonLd,
+  buildPageMetadata,
+  toAbsoluteUrl,
+} from "@/lib/seo";
 import { EnquiryForm } from "@/components/EnquiryForm";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "About Neelima Gupta & Moksha Realty Bengaluru",
   description:
     "Meet Neelima Gupta, Principal Realtor at Moksha Realty (formerly NG Realty), offering Karnataka RERA-transparent real estate advisory across Bengaluru.",
-  alternates: { canonical: "/about" },
-};
+  path: "/about",
+  image: "/images/advisor-neelima-portrait.jpg",
+  imageAlt: "Neelima Gupta — Principal Realtor, Moksha Realty Bengaluru",
+});
 
 export default function AboutPage() {
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Home", url: "/" },
+    { name: "About", url: "/about" },
+  ]);
+
+  const personLd = {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "@id": `${BRAND.siteUrl}/#founder`,
+    name: BRAND.advisorName,
+    jobTitle: BRAND.advisorTitle,
+    description:
+      "Principal Realtor & Founder of Moksha Realty (formerly NG Realty) providing RERA-transparent luxury real estate advisory in Bengaluru.",
+    image: toAbsoluteUrl("/images/advisor-neelima-portrait.jpg"),
+    telephone: BRAND.phoneDisplay,
+    email: BRAND.email,
+    worksFor: { "@id": `${BRAND.siteUrl}/#organization` },
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-14">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([breadcrumbLd, personLd]) }}
+      />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         <div className="lg:col-span-5 relative h-[440px] rounded-3xl overflow-hidden border border-[#C8A46B]/40 bg-[#121216]">
           <Image

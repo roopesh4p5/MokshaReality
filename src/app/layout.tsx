@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { BRAND } from "@/lib/constants";
-import { buildOrganizationJsonLd } from "@/lib/seo";
+import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
 import { UserPreferencesProvider } from "@/components/UserPreferencesProvider";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -30,6 +30,21 @@ export const metadata: Metadata = {
     "RERA verified projects Bangalore",
     "NRI real estate advisor Bengaluru",
   ],
+  authors: [{ name: BRAND.advisorName, url: `${BRAND.siteUrl}/about` }],
+  creator: BRAND.name,
+  publisher: BRAND.name,
+  category: "Real Estate",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
   other: {
     "geo.region": "IN-KA",
     "geo.placename": "Bengaluru",
@@ -60,9 +75,6 @@ export const metadata: Metadata = {
       "Curated upcoming & luxury real estate in Bangalore with Neelima Gupta.",
     images: ["/images/hero-luxury-residence.jpg"],
   },
-  alternates: {
-    canonical: "/",
-  },
 };
 
 export default function RootLayout({
@@ -71,6 +83,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const orgJsonLd = buildOrganizationJsonLd();
+  const webSiteJsonLd = buildWebSiteJsonLd();
 
   return (
     <html lang="en">
@@ -85,7 +98,7 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#1A1A1F] antialiased">
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify([orgJsonLd, webSiteJsonLd]) }}
         />
         <UserPreferencesProvider>
           <Navbar />

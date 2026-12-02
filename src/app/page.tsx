@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -20,14 +21,27 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { BRAND, SERVICES_DATA, buildWhatsAppUrl } from "@/lib/constants";
-import { buildFaqJsonLd } from "@/lib/seo";
+import { BRAND, SERVICES_DATA, buildWhatsAppUrl, safeJsonParse } from "@/lib/constants";
+import { buildFaqJsonLd, buildItemListJsonLd, buildPageMetadata } from "@/lib/seo";
 import { HeroSearchWidget } from "@/components/HeroSearchWidget";
 import { ProjectCard } from "@/components/ProjectCard";
 import { BengaluruMapLibre } from "@/components/BengaluruMapLibre";
 import { EnquiryForm } from "@/components/EnquiryForm";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  ...buildPageMetadata({
+    title: `${BRAND.name} | Flats, Villas & Upcoming Projects in Bengaluru (Bangalore)`,
+    description:
+      "Discover RERA-verified apartments, luxury villas, residential plots, and pre-launch projects in Bangalore (Whitefield, Sarjapur Road, Hebbal, Devanahalli, Kanakapura Road) with Principal Realtor Neelima Gupta.",
+    path: "/",
+    imageAlt: "Moksha Realty Luxury Residences in Bengaluru",
+  }),
+  title: {
+    absolute: `${BRAND.name} | Flats, Villas & Upcoming Projects in Bengaluru (Bangalore)`,
+  },
+};
 
 const BANGALORE_FAQS = [
   {
@@ -117,6 +131,14 @@ export default async function HomePage() {
   const featuredLocalities = localities.slice(0, 8);
   const recentProjects = allPublishedProjects.slice(0, 3);
   const faqJsonLd = buildFaqJsonLd(BANGALORE_FAQS);
+  const featuredListJsonLd = buildItemListJsonLd(
+    "Featured Curated Projects in Bengaluru",
+    featuredProjects.map((p) => ({
+      name: p.title,
+      url: `/projects/${p.slug}`,
+      image: safeJsonParse<string[]>(p.images, ["/images/hero-luxury-residence.jpg"])[0],
+    }))
+  );
 
   const propertyTypeCards = [
     {
@@ -163,7 +185,7 @@ export default async function HomePage() {
     <div>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([faqJsonLd, featuredListJsonLd]) }}
       />
 
       {/* 1. HERO SECTION */}

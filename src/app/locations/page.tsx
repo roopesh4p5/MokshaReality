@@ -3,15 +3,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MapPin, ArrowRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Bengaluru Micro-Markets & Locations Directory",
   description:
     "Browse 11 high-growth residential and commercial corridors across Bengaluru (Whitefield, Sarjapur Road, Hebbal, Devanahalli, Kanakapura Road, Electronic City, Yelahanka, Hennur, Thanisandra, Bannerghatta Road, Varthur) with price benchmarks.",
-  alternates: { canonical: "/locations" },
-};
+  path: "/locations",
+  imageAlt: "Bengaluru Real Estate Micro-Markets & Locations — Moksha Realty",
+});
 
 export default async function LocationsDirectoryPage() {
   const cities = await prisma.city.findMany({

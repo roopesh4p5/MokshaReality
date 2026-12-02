@@ -3,19 +3,31 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { SERVICES_DATA } from "@/lib/constants";
+import { buildBreadcrumbJsonLd, buildPageMetadata } from "@/lib/seo";
 import { EmiCalculator } from "@/components/EmiCalculator";
 import { EnquiryForm } from "@/components/EnquiryForm";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: "Real Estate Advisory, Home Loans, Interiors & Legal Services",
   description:
     "Explore Moksha Realty's integrated advisory services: Home loans & EMI planning, bespoke interior design, RERA legal due diligence, NRI property management, and investment advisory.",
-  alternates: { canonical: "/services" },
-};
+  path: "/services",
+  image: "/images/interior-luxury-living.jpg",
+  imageAlt: "Moksha Realty Advisory, Home Loans & Interior Design Services",
+});
 
 export default function ServicesOverviewPage() {
+  const breadcrumbLd = buildBreadcrumbJsonLd([
+    { name: "Home", url: "/" },
+    { name: "Services", url: "/services" },
+  ]);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-14">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
+      />
       <div className="space-y-3 max-w-3xl">
         <p className="text-xs uppercase tracking-[0.22em] text-[#8A6D3B] font-semibold">
           Beyond Transactions
