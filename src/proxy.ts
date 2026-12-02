@@ -13,8 +13,8 @@ export const config = {
   matcher: [
     /*
      * Match all request paths except static files, Next.js internals,
-     * public images, and the MapLibre worker script.
+     * public images, static HTML verification files, and the MapLibre worker script.
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mjs)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mjs|html)$).*)",
   ],
 };
