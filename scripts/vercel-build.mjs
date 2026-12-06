@@ -1,5 +1,6 @@
 import { execSync } from "node:child_process";
 import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
 
 function resolvePostgresUrl() {
   const candidates = [
@@ -36,6 +37,21 @@ async function main() {
         execSync("npx tsx prisma/seed.ts", { stdio: "inherit", env: buildEnv });
       } else {
         console.log(`[vercel-build] Database already seeded (${cityCount} cities).`);
+        const adminEmail = "roopesh4p5@gmail.com";
+        const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
+        if (!existingAdmin) {
+          console.log(`[vercel-build] Seeding admin user ${adminEmail}...`);
+          const passwordHash = await bcrypt.hash("Test@123", 10);
+          await prisma.user.create({
+            data: {
+              name: "Roopesh",
+              email: adminEmail,
+              passwordHash,
+              role: "ADMIN",
+              active: true,
+            },
+          });
+        }
       }
     } finally {
       await prisma.$disconnect();
