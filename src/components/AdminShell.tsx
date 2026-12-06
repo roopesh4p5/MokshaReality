@@ -10,6 +10,8 @@ import {
   CalendarClock,
   ClipboardCheck,
   FileText,
+  FileSpreadsheet,
+  ShieldCheck,
   LogOut,
   ExternalLink,
 } from "lucide-react";
@@ -29,10 +31,12 @@ export function AdminShell({
   const navItems = [
     { label: "Dashboard", href: "/app/admin", icon: LayoutDashboard },
     { label: "Projects CMS", href: "/app/admin/projects", icon: Building2 },
+    { label: "Bulk Excel Upload", href: "/app/admin/projects/bulk-upload", icon: FileSpreadsheet },
     { label: "Lead CRM", href: "/app/admin/leads", icon: Users },
     { label: "Site Visits", href: "/app/admin/visits", icon: CalendarClock },
     { label: "Owner Submissions", href: "/app/admin/submissions", icon: ClipboardCheck },
     { label: "Blog & Audit", href: "/app/admin/cms", icon: FileText },
+    { label: "Security & 2FA", href: "/app/admin/security", icon: ShieldCheck },
   ];
 
   async function handleLogout() {
@@ -59,8 +63,8 @@ export function AdminShell({
             {navItems.map((item) => {
               const Icon = item.icon;
               const active =
-                item.href === "/app/admin"
-                  ? pathname === "/app/admin"
+                item.href === "/app/admin" || item.href === "/app/admin/projects"
+                  ? pathname === item.href
                   : pathname?.startsWith(item.href);
               return (
                 <Link

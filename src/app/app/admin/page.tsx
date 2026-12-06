@@ -8,6 +8,7 @@ import {
   Clock,
   ClipboardCheck,
   Plus,
+  FileSpreadsheet,
 } from "lucide-react";
 import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -105,6 +106,13 @@ export default async function AdminOverviewPage() {
             >
               <Plus className="w-3.5 h-3.5 text-[#C8A46B]" />
               Add / Manage Projects
+            </Link>
+            <Link
+              href="/app/admin/projects/bulk-upload"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#D8CFC0] bg-white text-xs font-semibold hover:border-[#C8A46B]"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[#8A6D3B]" />
+              Bulk Upload Excel
             </Link>
             <Link
               href="/app/admin/leads"

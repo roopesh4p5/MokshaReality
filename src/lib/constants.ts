@@ -1,7 +1,7 @@
 export const BRAND = {
   name: "Moksha Realty",
   previousName: "NG Realty",
-  tagline: "Find Your Space. Create Your Future.",
+  tagline: "Find Your Space. Keep The Grace.",
   subtitle: "Luxury Real Estate Advisory & Curated Property Discovery",
   advisorName: "Neelima Gupta",
   advisorTitle: "Principal Realtor & Founder",

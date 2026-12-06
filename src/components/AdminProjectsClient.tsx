@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Plus, Eye, Archive, CheckCircle2, Star, ShieldCheck, X } from "lucide-react";
+import { Plus, Eye, Archive, CheckCircle2, Star, ShieldCheck, X, FileSpreadsheet } from "lucide-react";
 
 interface AdminProjectRow {
   id: string;
@@ -145,14 +145,23 @@ export function AdminProjectsClient({
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setCreateOpen(true)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#121216] text-[#FAF8F5] text-xs font-semibold hover:bg-[#26262E]"
-        >
-          <Plus className="w-4 h-4 text-[#C8A46B]" />
-          New Project
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/app/admin/projects/bulk-upload"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#D8CFC0] bg-white text-[#141418] text-xs font-semibold hover:border-[#C8A46B]"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-[#8A6D3B]" />
+            Bulk Upload Excel / CSV
+          </Link>
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#121216] text-[#FAF8F5] text-xs font-semibold hover:bg-[#26262E]"
+          >
+            <Plus className="w-4 h-4 text-[#C8A46B]" />
+            New Project
+          </button>
+        </div>
       </div>
 
       {/* Create Modal */}

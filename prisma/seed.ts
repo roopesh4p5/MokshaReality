@@ -68,6 +68,24 @@ async function main() {
     },
   });
 
+  const roopeshPasswordHash = await bcrypt.hash("Test@123", 10);
+  await prisma.user.upsert({
+    where: { email: "roopesh4p5@gmail.com" },
+    update: {
+      passwordHash: roopeshPasswordHash,
+      role: "ADMIN",
+      active: true,
+    },
+    create: {
+      name: "Roopesh",
+      email: "roopesh4p5@gmail.com",
+      phone: null,
+      passwordHash: roopeshPasswordHash,
+      role: "ADMIN",
+      active: true,
+    },
+  });
+
   // 2. City: Bengaluru
   const bangalore = await prisma.city.upsert({
     where: { slug: "bangalore" },
