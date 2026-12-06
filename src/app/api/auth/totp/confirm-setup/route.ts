@@ -60,17 +60,6 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        userId: user.id,
-        userName: user.name,
-        action: user.totpEnabled ? "TOTP_ROTATED" : "TOTP_ENABLED",
-        entityType: "USER",
-        entityId: user.id,
-        summary: `${user.email} configured Authenticator TOTP 2FA.`,
-      },
-    });
-
     const sessionToken = createSessionToken({
       userId: user.id,
       name: user.name,

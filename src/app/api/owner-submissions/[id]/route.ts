@@ -73,16 +73,5 @@ export async function PATCH(
     },
   });
 
-  await prisma.auditLog.create({
-    data: {
-      userId: session.userId,
-      userName: session.name,
-      action: `OWNER_SUBMISSION_${body.status}`,
-      entityType: "OWNER_SUBMISSION",
-      entityId: id,
-      summary: `Owner submission by ${sub.ownerName} marked ${body.status}`,
-    },
-  });
-
   return NextResponse.json({ submission: updated });
 }

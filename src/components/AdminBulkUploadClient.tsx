@@ -1295,7 +1295,7 @@ export function AdminBulkUploadClient({
                 <span className="text-stone-400">{counts.skip} Skipped</span>
               </p>
               <p className="text-[11px] text-[#CFC9BE]">
-                All imported actions are recorded in the Admin Audit Log.
+                Review all rows above before confirming import.
               </p>
             </div>
 

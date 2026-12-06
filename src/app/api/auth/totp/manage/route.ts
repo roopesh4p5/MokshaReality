@@ -103,17 +103,6 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      await prisma.auditLog.create({
-        data: {
-          userId: user.id,
-          userName: user.name,
-          action: "TOTP_RECOVERY_REGENERATED",
-          entityType: "USER",
-          entityId: user.id,
-          summary: `${user.email} regenerated 8 TOTP recovery backup codes.`,
-        },
-      });
-
       return NextResponse.json({ recoveryCodes: plainCodes });
     }
 

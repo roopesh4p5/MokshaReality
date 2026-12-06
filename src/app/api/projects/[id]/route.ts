@@ -63,22 +63,11 @@ export async function PATCH(
 
   const updated = await prisma.project.update({ where: { id }, data });
 
-  await prisma.auditLog.create({
-    data: {
-      userId: session.userId,
-      userName: session.name,
-      action: "PROJECT_UPDATED",
-      entityType: "PROJECT",
-      entityId: id,
-      summary: `Updated "${updated.title}" (status: ${updated.publishStatus})`,
-    },
-  });
-
   return NextResponse.json({ project: updated });
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const session = await getAdminSession();
@@ -87,21 +76,24 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  const { searchParams } = new URL(req.url);
+  const permanent = searchParams.get("permanent") === "1";
+
+  const existing = await prisma.project.findUnique({ where: { id } });
+  if (!existing) {
+    return NextResponse.json({ error: "Project not found" }, { status: 404 });
+  }
+
+  if (permanent) {
+    await prisma.project.delete({ where: { id } });
+
+    return NextResponse.json({ deleted: true, id });
+  }
+
   // Business rule from PRD: archive without deleting historical leads/visits
   const archived = await prisma.project.update({
     where: { id },
     data: { publishStatus: "ARCHIVED", isFeatured: false },
-  });
-
-  await prisma.auditLog.create({
-    data: {
-      userId: session.userId,
-      userName: session.name,
-      action: "PROJECT_ARCHIVED",
-      entityType: "PROJECT",
-      entityId: id,
-      summary: `Archived project "${archived.title}" (leads & visit history preserved).`,
-    },
   });
 
   return NextResponse.json({ project: archived });

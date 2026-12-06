@@ -25,7 +25,6 @@ model User {
   assignedLeads     Lead[]         @relation("AssignedLeads")
   activities        LeadActivity[]
   siteVisits        SiteVisit[]    @relation("AssignedVisits")
-  auditLogs         AuditLog[]
 }
 
 model City {
@@ -267,25 +266,6 @@ model OwnerSubmission {
   updatedAt           DateTime @updatedAt
 }
 
-model BlogPost {
-  id              String   @id @default(cuid())
-  title           String
-  slug            String   @unique
-  category        String
-  excerpt         String
-  content         String
-  coverImage      String
-  authorName      String   @default("Neelima Gupta")
-  readTimeMinutes Int      @default(5)
-  isFeatured      Boolean  @default(false)
-  publishStatus   String   @default("PUBLISHED")
-  publishedAt     DateTime @default(now())
-  seoTitle        String?
-  seoDescription  String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-}
-
 model Testimonial {
   id          String   @id @default(cuid())
   clientName  String
@@ -296,16 +276,4 @@ model Testimonial {
   rating      Int      @default(5)
   isFeatured  Boolean  @default(true)
   createdAt   DateTime @default(now())
-}
-
-model AuditLog {
-  id         String   @id @default(cuid())
-  userId     String?
-  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  userName   String
-  action     String
-  entityType String
-  entityId   String
-  summary    String
-  createdAt  DateTime @default(now())
 }

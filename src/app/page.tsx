@@ -12,7 +12,6 @@ import {
   Star,
   Phone,
   MessageCircle,
-  BookOpen,
   Compass,
   Landmark,
   Paintbrush,
@@ -72,7 +71,6 @@ export default async function HomePage() {
     allPublishedProjects,
     localities,
     builders,
-    blogPosts,
     testimonials,
   ] = await Promise.all([
     prisma.project.findMany({
@@ -110,11 +108,6 @@ export default async function HomePage() {
       where: { isFeatured: true },
       include: { _count: { select: { projects: true } } },
       orderBy: { completedProjectsCount: "desc" },
-    }),
-    prisma.blogPost.findMany({
-      where: { publishStatus: "PUBLISHED" },
-      orderBy: { publishedAt: "desc" },
-      take: 3,
     }),
     prisma.testimonial.findMany({
       where: { isFeatured: true },
@@ -633,7 +626,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 10. TESTIMONIALS, BLOGS, BENGALURU FAQs & ENQUIRY */}
+      {/* 10. TESTIMONIALS, BENGALURU FAQs & ENQUIRY */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-16 space-y-16">
         <div className="space-y-6">
           <div className="text-center max-w-2xl mx-auto">
@@ -668,61 +661,6 @@ export default async function HomePage() {
                   </p>
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Buying Guides */}
-        <div className="space-y-6">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="text-xs uppercase tracking-[0.22em] text-[#8A6D3B] font-semibold">
-                Editorial Intelligence
-              </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#141418] mt-1">
-                Bengaluru Buying Guides &amp; RERA Reports
-              </h2>
-            </div>
-            <Link
-              href="/blog"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#141418] hover:text-[#9D7A42] shrink-0"
-            >
-              <BookOpen className="w-4 h-4" />
-              All Articles
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {blogPosts.map((post) => (
-              <Link
-                key={post.id}
-                href={`/blog/${post.slug}`}
-                className="luxury-card rounded-2xl overflow-hidden flex flex-col group"
-              >
-                <div className="relative h-44 bg-[#1C1C22]">
-                  <Image
-                    src={post.coverImage}
-                    alt={post.title}
-                    fill
-                    className="object-cover group-hover:scale-105 transition duration-500"
-                  />
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between gap-3">
-                  <div className="space-y-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8A6D3B]">
-                      {post.category}
-                    </span>
-                    <h3 className="font-display text-xl font-semibold text-[#141418] group-hover:text-[#9D7A42] transition leading-snug">
-                      {post.title}
-                    </h3>
-                    <p className="text-xs text-[#5D5850] line-clamp-2">{post.excerpt}</p>
-                  </div>
-                  <div className="text-[11px] text-[#8A8377] flex items-center justify-between pt-2 border-t border-[#F0EAE0]">
-                    <span>By {post.authorName}</span>
-                    <span>{post.readTimeMinutes} min read</span>
-                  </div>
-                </div>
-              </Link>
             ))}
           </div>
         </div>

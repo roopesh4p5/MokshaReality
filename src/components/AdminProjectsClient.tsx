@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Plus, Eye, Archive, CheckCircle2, Star, ShieldCheck, X, FileSpreadsheet } from "lucide-react";
+import { Plus, Eye, Archive, Trash2, CheckCircle2, Star, ShieldCheck, X, FileSpreadsheet } from "lucide-react";
 
 interface AdminProjectRow {
   id: string;
@@ -130,6 +130,24 @@ export function AdminProjectsClient({
           p.id === id ? { ...p, publishStatus: "ARCHIVED", isFeatured: false } : p
         )
       );
+    }
+  }
+
+  async function deleteProjectPermanently(project: AdminProjectRow) {
+    if (
+      !window.confirm(
+        `Permanently delete "${project.title}"? This removes the project from the database (any linked leads or site visits are preserved). Use Archive instead if you want to keep it hidden.`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch(`/api/projects/${project.id}?permanent=1`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      setProjects((prev) => prev.filter((p) => p.id !== project.id));
+    } else {
+      alert("Unable to delete project.");
     }
   }
 
@@ -506,9 +524,17 @@ export function AdminProjectsClient({
                       type="button"
                       title="Archive Project"
                       onClick={() => archiveProject(p.id)}
-                      className="p-1.5 rounded-lg border border-[#E6DFD3] text-[#6E685F] hover:text-rose-700"
+                      className="p-1.5 rounded-lg border border-[#E6DFD3] text-[#6E685F] hover:text-amber-700"
                     >
                       <Archive className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      title="Delete Project Permanently"
+                      onClick={() => deleteProjectPermanently(p)}
+                      className="p-1.5 rounded-lg border border-[#E6DFD3] text-[#6E685F] hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                     <Link
                       href={`/projects/${p.slug}`}

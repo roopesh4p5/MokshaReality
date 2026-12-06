@@ -1,10 +1,19 @@
+"use client";
+
 import React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Phone, Mail, MapPin, ShieldCheck, MessageCircle } from "lucide-react";
 import { MokshaLogo } from "./MokshaLogo";
 import { BRAND, buildWhatsAppUrl, SERVICES_DATA } from "@/lib/constants";
 
 export function Footer() {
+  const pathname = usePathname();
+
+  if (pathname?.startsWith("/app/admin")) {
+    return null;
+  }
+
   return (
     <footer className="bg-[#121216] text-[#D7D1C7] border-t border-[#C8A46B]/30">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
@@ -105,11 +114,6 @@ export function Footer() {
             <li>
               <Link href="/post-property" className="hover:text-[#C8A46B]">
                 Post Property in Bangalore
-              </Link>
-            </li>
-            <li>
-              <Link href="/blog" className="hover:text-[#C8A46B]">
-                Bangalore Buying &amp; RERA Guides
               </Link>
             </li>
           </ul>

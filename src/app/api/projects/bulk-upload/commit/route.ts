@@ -234,17 +234,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    await prisma.auditLog.create({
-      data: {
-        userId: session.userId,
-        userName: session.name,
-        action: "PROJECT_BULK_IMPORT",
-        entityType: "PROJECT",
-        entityId: "BULK_UPLOAD",
-        summary: `Bulk uploaded "${fileName}": ${created.length} created, ${updated.length} updated, ${skippedCount} skipped, ${createdBuilders.length} new builders.`,
-      },
-    });
-
     return NextResponse.json({
       created,
       updated,

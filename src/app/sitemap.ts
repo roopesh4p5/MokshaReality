@@ -24,7 +24,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/locations", changeFrequency: "weekly", priority: 0.9 },
     { path: "/properties", changeFrequency: "daily", priority: 0.85 },
     { path: "/services", changeFrequency: "monthly", priority: 0.8 },
-    { path: "/blog", changeFrequency: "weekly", priority: 0.85 },
     { path: "/compare", changeFrequency: "weekly", priority: 0.7 },
     { path: "/post-property", changeFrequency: "monthly", priority: 0.75 },
     { path: "/about", changeFrequency: "monthly", priority: 0.75 },
@@ -40,7 +39,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: r.priority,
   }));
 
-  const [projects, localities, builders, blogs] = await Promise.all([
+  const [projects, localities, builders] = await Promise.all([
     prisma.project.findMany({
       where: { publishStatus: "PUBLISHED", city: { slug: "bangalore" } },
       select: { slug: true, updatedAt: true, images: true },
@@ -50,10 +49,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       select: { slug: true, image: true, city: { select: { slug: true } } },
     }),
     prisma.builder.findMany({ select: { slug: true } }),
-    prisma.blogPost.findMany({
-      where: { publishStatus: "PUBLISHED" },
-      select: { slug: true, updatedAt: true, coverImage: true },
-    }),
   ]);
 
   const projectUrls: MetadataRoute.Sitemap = projects.map((p) => {
@@ -91,20 +86,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.75,
   }));
 
-  const blogUrls: MetadataRoute.Sitemap = blogs.map((b) => ({
-    url: `${base}/blog/${b.slug}`,
-    lastModified: b.updatedAt,
-    changeFrequency: "monthly",
-    priority: 0.8,
-    ...(b.coverImage ? { images: [toAbsoluteUrl(base, b.coverImage)] } : {}),
-  }));
-
   return [
     ...staticPaths,
     ...projectUrls,
     ...localityUrls,
     ...builderUrls,
     ...serviceUrls,
-    ...blogUrls,
   ];
 }

@@ -28,16 +28,5 @@ export async function POST(
     },
   });
 
-  await prisma.auditLog.create({
-    data: {
-      userId: session.userId,
-      userName: session.name,
-      action: "TOTP_ADMIN_RESET",
-      entityType: "USER",
-      entityId: target.id,
-      summary: `Reset Authenticator TOTP for ${target.email}; user will re-enroll on next sign in.`,
-    },
-  });
-
   return NextResponse.json({ success: true });
 }

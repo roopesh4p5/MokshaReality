@@ -165,15 +165,6 @@ export function Navbar() {
           })}
 
           <Link
-            href="/blog"
-            className={`hover:text-[#9D7A42] transition whitespace-nowrap ${
-              pathname?.startsWith("/blog") ? "text-[#9D7A42] font-semibold" : ""
-            }`}
-          >
-            Guides
-          </Link>
-
-          <Link
             href="/about"
             className={`hover:text-[#9D7A42] transition whitespace-nowrap ${
               pathname === "/about" ? "text-[#9D7A42] font-semibold" : ""
@@ -262,14 +253,7 @@ export function Navbar() {
             );
           })}
 
-          <div className="grid grid-cols-2 gap-2">
-            <Link
-              href="/blog"
-              onClick={() => setMobileOpen(false)}
-              className="px-4 py-2.5 rounded-xl bg-white border border-[#E6DFD3] text-xs font-semibold text-center"
-            >
-              Buying Guides
-            </Link>
+          <div className="grid grid-cols-1 gap-2">
             <Link
               href="/about"
               onClick={() => setMobileOpen(false)}

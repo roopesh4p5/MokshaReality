@@ -9,7 +9,6 @@ import {
   Users,
   CalendarClock,
   ClipboardCheck,
-  FileText,
   FileSpreadsheet,
   ShieldCheck,
   LogOut,
@@ -35,7 +34,6 @@ export function AdminShell({
     { label: "Lead CRM", href: "/app/admin/leads", icon: Users },
     { label: "Site Visits", href: "/app/admin/visits", icon: CalendarClock },
     { label: "Owner Submissions", href: "/app/admin/submissions", icon: ClipboardCheck },
-    { label: "Blog & Audit", href: "/app/admin/cms", icon: FileText },
     { label: "Security & 2FA", href: "/app/admin/security", icon: ShieldCheck },
   ];
 
@@ -48,7 +46,7 @@ export function AdminShell({
   return (
     <div className="min-h-screen bg-[#F5F2EC] flex flex-col lg:flex-row">
       {/* Sidebar */}
-      <aside className="w-full lg:w-64 bg-[#121216] text-[#FAF8F5] border-b lg:border-b-0 lg:border-r border-[#2A2A32] p-5 flex flex-col justify-between gap-6 shrink-0">
+      <aside className="w-full lg:w-64 bg-[#121216] text-[#FAF8F5] border-b lg:border-b-0 lg:border-r border-[#2A2A32] p-5 flex flex-col justify-between gap-6 shrink-0 overflow-hidden">
         <div className="space-y-6">
           <MokshaLogo variant="light" compact />
 
@@ -105,7 +103,7 @@ export function AdminShell({
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 p-5 sm:p-8 overflow-x-hidden">{children}</div>
+      <div className="flex-1 min-w-0 p-5 sm:p-8 overflow-x-hidden">{children}</div>
     </div>
   );
 }

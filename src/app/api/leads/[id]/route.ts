@@ -62,16 +62,5 @@ export async function PATCH(
     });
   }
 
-  await prisma.auditLog.create({
-    data: {
-      userId: session.userId,
-      userName: session.name,
-      action: "LEAD_UPDATED",
-      entityType: "LEAD",
-      entityId: id,
-      summary: `Updated lead ${existing.leadCode} (${existing.name})`,
-    },
-  });
-
   return NextResponse.json({ lead: updated });
 }

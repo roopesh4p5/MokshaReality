@@ -24,7 +24,7 @@ async function main() {
 
   if (dbUrl && (dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://"))) {
     console.log("[vercel-build] Pushing Prisma schema to PostgreSQL...");
-    execSync("npx prisma db push --skip-generate", {
+    execSync("npx prisma db push --skip-generate --accept-data-loss", {
       stdio: "inherit",
       env: buildEnv,
     });

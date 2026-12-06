@@ -47,17 +47,6 @@ export async function POST(req: NextRequest) {
         where: { id: user.id },
         data: { totpRecoveryCodes: recovery.remainingJson },
       });
-
-      await prisma.auditLog.create({
-        data: {
-          userId: user.id,
-          userName: user.name,
-          action: "TOTP_RECOVERY_LOGIN",
-          entityType: "USER",
-          entityId: user.id,
-          summary: `${user.email} signed in using a one-time recovery code (${recovery.remainingCount} remaining).`,
-        },
-      });
     } else {
       const plainSecret = decryptTotpSecret(user.totpSecret);
       const verification = verifyTotpCode(plainSecret, code, user.totpLastUsedStep);
@@ -75,17 +64,6 @@ export async function POST(req: NextRequest) {
       await prisma.user.update({
         where: { id: user.id },
         data: { totpLastUsedStep: verification.step ?? null },
-      });
-
-      await prisma.auditLog.create({
-        data: {
-          userId: user.id,
-          userName: user.name,
-          action: "TOTP_LOGIN_VERIFIED",
-          entityType: "USER",
-          entityId: user.id,
-          summary: `${user.email} verified TOTP login.`,
-        },
       });
     }
 

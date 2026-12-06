@@ -93,17 +93,6 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    await prisma.auditLog.create({
-      data: {
-        userId: session.userId,
-        userName: session.name,
-        action: "PROJECT_CREATED",
-        entityType: "PROJECT",
-        entityId: project.id,
-        summary: `Created project "${project.title}" (${project.publishStatus})`,
-      },
-    });
-
     return NextResponse.json({ project }, { status: 201 });
   } catch (err) {
     console.error("Project POST error:", err);

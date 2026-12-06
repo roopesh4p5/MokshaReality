@@ -19,7 +19,7 @@ export function MokshaLogo({ variant = "dark", compact = false }: MokshaLogoProp
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className="shrink-0 w-8 h-8 sm:w-10 sm:h-10"
+        className={`shrink-0 ${compact ? "w-8 h-8" : "w-8 h-8 sm:w-10 sm:h-10"}`}
       >
         <circle
           cx="22"
@@ -55,7 +55,11 @@ export function MokshaLogo({ variant = "dark", compact = false }: MokshaLogoProp
 
       <span className="flex flex-col leading-none min-w-0">
         <span
-          className={`font-display text-base sm:text-xl lg:text-2xl font-semibold tracking-[0.08em] sm:tracking-[0.12em] uppercase whitespace-nowrap ${titleColor}`}
+          className={`font-display font-semibold uppercase whitespace-nowrap ${
+            compact
+              ? "text-[15px] tracking-[0.06em]"
+              : "text-base sm:text-xl lg:text-2xl tracking-[0.08em] sm:tracking-[0.12em]"
+          } ${titleColor}`}
         >
           Moksha Realty
         </span>

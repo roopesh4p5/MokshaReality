@@ -120,13 +120,13 @@ export function canManageTeamSecurity(role: UserRole): boolean {
 
 export function canAccessModule(
   role: UserRole,
-  module: "projects" | "leads" | "users" | "cms" | "visits" | "security"
+  module: "projects" | "leads" | "users" | "visits" | "security"
 ): boolean {
   if (module === "security") return true;
   if (role === "SUPER_ADMIN") return true;
   if (role === "ADMIN") return module !== "users";
   if (role === "SALES_MANAGER") return module === "leads" || module === "visits";
   if (role === "SALES_EXECUTIVE") return module === "leads" || module === "visits";
-  if (role === "CONTENT_MANAGER") return module === "projects" || module === "cms";
+  if (role === "CONTENT_MANAGER") return module === "projects";
   return false;
 }
