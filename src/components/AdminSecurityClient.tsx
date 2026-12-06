@@ -13,6 +13,7 @@ import {
   RotateCcw,
   AlertTriangle,
 } from "lucide-react";
+import { useDialog } from "./DialogProvider";
 
 export interface TeamUserSecurityRow {
   id: string;
@@ -34,6 +35,7 @@ export function AdminSecurityClient({
   canManageTeam: boolean;
   initialTeamUsers: TeamUserSecurityRow[];
 }) {
+  const dialog = useDialog();
   const [me, setMe] = useState(currentUser);
   const [teamUsers, setTeamUsers] = useState(initialTeamUsers);
 
@@ -172,13 +174,15 @@ export function AdminSecurityClient({
   }
 
   async function handleAdminResetUser(user: TeamUserSecurityRow) {
-    if (
-      !window.confirm(
-        `Reset Authenticator TOTP for ${user.name} (${user.email})? They will be required to scan a new QR code on their next sign in.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await dialog.confirm({
+      title: "Reset Authenticator 2FA?",
+      message: `Reset Authenticator TOTP for ${user.name} (${user.email})?`,
+      note: "They will be required to scan a new QR code on their next sign in.",
+      confirmLabel: "Reset 2FA",
+      cancelLabel: "Cancel",
+      tone: "warning",
+    });
+    if (!confirmed) return;
 
     setError(null);
     setMessage(null);

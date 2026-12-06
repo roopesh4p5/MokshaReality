@@ -129,7 +129,7 @@ export default async function HomePage() {
     featuredProjects.map((p) => ({
       name: p.title,
       url: `/projects/${p.slug}`,
-      image: safeJsonParse<string[]>(p.images, ["/images/hero-luxury-residence.jpg"])[0],
+      image: safeJsonParse<string[]>(p.images, [])[0],
     }))
   );
 

@@ -154,7 +154,17 @@ export async function POST(req: NextRequest) {
               highlights: JSON.stringify(cand.highlights || []),
               amenities: JSON.stringify(cand.amenities || []),
               ...(cand.floorPlans.length > 0
-                ? { floorPlans: JSON.stringify(cand.floorPlans) }
+                ? {
+                    floorPlans: JSON.stringify(
+                      cand.floorPlans.map((fp) => ({
+                        ...fp,
+                        image: fp.image || cand.images?.[0] || "",
+                      }))
+                    ),
+                  }
+                : {}),
+              ...(Array.isArray(cand.images) && cand.images.length > 0
+                ? { images: JSON.stringify(cand.images) }
                 : {}),
               publishStatus,
             },
@@ -203,9 +213,14 @@ export async function POST(req: NextRequest) {
             reraStatus: cand.reraStatus || "PENDING_VERIFICATION",
             reraSource: `Bulk Excel Import (${fileName})`,
             reraLastChecked: new Date(),
-            amenities: JSON.stringify(cand.amenities || ["Clubhouse", "24/7 Security"]),
-            images: JSON.stringify(cand.images || ["/images/project-whitefield-towers.jpg"]),
-            floorPlans: JSON.stringify(cand.floorPlans || []),
+            amenities: JSON.stringify(cand.amenities || []),
+            images: JSON.stringify(Array.isArray(cand.images) ? cand.images : []),
+            floorPlans: JSON.stringify(
+              (cand.floorPlans || []).map((fp) => ({
+                ...fp,
+                image: fp.image || cand.images?.[0] || "",
+              }))
+            ),
             brochureUrl: `/api/brochure/${slug}`,
             nearbyLandmarks: JSON.stringify([]),
             isFeatured: false,

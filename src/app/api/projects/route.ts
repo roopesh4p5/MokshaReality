@@ -38,6 +38,12 @@ export async function POST(req: NextRequest) {
     if (!title) {
       return NextResponse.json({ error: "Project title is required" }, { status: 400 });
     }
+    if (!body.builderId || !body.cityId || !body.localityId) {
+      return NextResponse.json(
+        { error: "Builder, City, and Locality are required." },
+        { status: 400 }
+      );
+    }
 
     const baseSlug = title
       .toLowerCase()
@@ -46,6 +52,12 @@ export async function POST(req: NextRequest) {
     const existing = await prisma.project.findUnique({ where: { slug: baseSlug } });
     const slug = existing ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
 
+    const highlights = Array.isArray(body.highlights) ? body.highlights : [];
+    const amenities = Array.isArray(body.amenities) ? body.amenities : [];
+    const images = Array.isArray(body.images) ? body.images : [];
+    const floorPlans = Array.isArray(body.floorPlans) ? body.floorPlans : [];
+    const nearbyLandmarks = Array.isArray(body.nearbyLandmarks) ? body.nearbyLandmarks : [];
+
     const project = await prisma.project.create({
       data: {
         title,
@@ -53,43 +65,66 @@ export async function POST(req: NextRequest) {
         builderId: body.builderId,
         cityId: body.cityId,
         localityId: body.localityId,
-        address: body.address || "",
+        address: String(body.address || "").trim(),
         latitude: Number(body.latitude) || 12.9716,
         longitude: Number(body.longitude) || 77.5946,
-        description: body.description || "",
-        highlights: JSON.stringify(body.highlights || []),
+        description: String(body.description || "").trim(),
+        highlights: JSON.stringify(highlights),
         category: body.category || "APARTMENT",
         transactionType: body.transactionType || "BUY",
         status: body.status || "NEW_LAUNCH",
-        priceMinLakhs: body.priceMinLakhs ? Number(body.priceMinLakhs) : null,
-        priceMaxLakhs: body.priceMaxLakhs ? Number(body.priceMaxLakhs) : null,
-        priceDisplay: body.priceDisplay || "Price on Request (Indicative)",
+        priceMinLakhs:
+          body.priceMinLakhs !== null && body.priceMinLakhs !== undefined && body.priceMinLakhs !== ""
+            ? Number(body.priceMinLakhs)
+            : null,
+        priceMaxLakhs:
+          body.priceMaxLakhs !== null && body.priceMaxLakhs !== undefined && body.priceMaxLakhs !== ""
+            ? Number(body.priceMaxLakhs)
+            : null,
+        priceDisplay: String(body.priceDisplay || "").trim() || "Price on Request",
         priceQualifier: body.priceQualifier || "INDICATIVE",
-        configurations: body.configurations || "2 & 3 BHK",
-        bhkTags: body.bhkTags || "2,3",
-        areaMinSqft: body.areaMinSqft ? Number(body.areaMinSqft) : null,
-        areaMaxSqft: body.areaMaxSqft ? Number(body.areaMaxSqft) : null,
-        totalLandArea: body.totalLandArea || null,
-        towersCount: body.towersCount ? Number(body.towersCount) : null,
-        unitsCount: body.unitsCount ? Number(body.unitsCount) : null,
+        configurations: String(body.configurations || "").trim() || "On Request",
+        bhkTags: String(body.bhkTags || "").trim(),
+        areaMinSqft:
+          body.areaMinSqft !== null && body.areaMinSqft !== undefined && body.areaMinSqft !== ""
+            ? Number(body.areaMinSqft)
+            : null,
+        areaMaxSqft:
+          body.areaMaxSqft !== null && body.areaMaxSqft !== undefined && body.areaMaxSqft !== ""
+            ? Number(body.areaMaxSqft)
+            : null,
+        totalLandArea: body.totalLandArea ? String(body.totalLandArea).trim() : null,
+        towersCount:
+          body.towersCount !== null && body.towersCount !== undefined && body.towersCount !== ""
+            ? Number(body.towersCount)
+            : null,
+        unitsCount:
+          body.unitsCount !== null && body.unitsCount !== undefined && body.unitsCount !== ""
+            ? Number(body.unitsCount)
+            : null,
         furnishing: body.furnishing || "UNFURNISHED",
-        possessionDate: body.possessionDate || null,
-        reraNumber: body.reraNumber || null,
+        possessionDate: body.possessionDate ? String(body.possessionDate).trim() : null,
+        reraNumber: body.reraNumber ? String(body.reraNumber).trim() : null,
         reraStatus: body.reraStatus || "PENDING_VERIFICATION",
-        reraSource: body.reraSource || null,
+        reraSource: body.reraSource ? String(body.reraSource).trim() : null,
         reraLastChecked: body.reraLastChecked ? new Date(body.reraLastChecked) : new Date(),
-        amenities: JSON.stringify(body.amenities || ["Clubhouse", "Swimming Pool", "24/7 Security"]),
-        images: JSON.stringify(body.images || ["/images/hero-luxury-residence.jpg"]),
-        floorPlans: JSON.stringify(body.floorPlans || []),
+        amenities: JSON.stringify(amenities),
+        images: JSON.stringify(images),
+        floorPlans: JSON.stringify(floorPlans),
         brochureUrl: `/api/brochure/${slug}`,
-        nearbyLandmarks: JSON.stringify(body.nearbyLandmarks || []),
+        nearbyLandmarks: JSON.stringify(nearbyLandmarks),
         isFeatured: Boolean(body.isFeatured),
         isLuxury: Boolean(body.isLuxury),
         isInvestmentPick: Boolean(body.isInvestmentPick),
         homepageOrder: Number(body.homepageOrder) || 50,
         publishStatus: body.publishStatus || "DRAFT",
         seoTitle: body.seoTitle || `${title} | Moksha Realty`,
-        seoDescription: body.seoDescription || body.description?.slice(0, 155) || "",
+        seoDescription: body.seoDescription || String(body.description || "").slice(0, 155),
+      },
+      include: {
+        builder: { select: { name: true } },
+        city: { select: { name: true } },
+        locality: { select: { name: true } },
       },
     });
 

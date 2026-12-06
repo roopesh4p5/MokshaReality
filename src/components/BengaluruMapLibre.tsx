@@ -7,6 +7,7 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { MapPin, ArrowUpRight, Layers, ShieldCheck } from "lucide-react";
 import { safeJsonParse, PROJECT_STATUS_META } from "@/lib/constants";
+import { ProjectImagePlaceholder } from "./ProjectImagePlaceholder";
 
 export interface MapProjectPin {
   id: string;
@@ -364,16 +365,16 @@ export function BengaluruMapLibre({
           {activeProject ? (
             <div className="space-y-4">
               <div className="relative h-44 rounded-xl overflow-hidden bg-[#1C1C22]">
-                <Image
-                  src={
-                    safeJsonParse<string[]>(activeProject.images, [
-                      "/images/hero-luxury-residence.jpg",
-                    ])[0]
-                  }
-                  alt={activeProject.title}
-                  fill
-                  className="object-cover"
-                />
+                {safeJsonParse<string[]>(activeProject.images, [])[0] ? (
+                  <Image
+                    src={safeJsonParse<string[]>(activeProject.images, [])[0]}
+                    alt={activeProject.title}
+                    fill
+                    className="object-cover"
+                  />
+                ) : (
+                  <ProjectImagePlaceholder title={activeProject.title} />
+                )}
                 <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#121216]/85 text-[#E7CFA4]">
                   {PROJECT_STATUS_META[activeProject.status]?.label || activeProject.status}
                 </span>

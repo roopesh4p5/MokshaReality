@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, ArrowRight, ArrowLeft, ShieldCheck } from "lucide-react";
+import { ImageUploadManager } from "./ImageUploadManager";
 
 export function PostPropertyClient() {
   const [step, setStep] = useState(1);
@@ -16,15 +17,15 @@ export function PostPropertyClient() {
   const [address, setAddress] = useState("");
   const [transactionType, setTransactionType] = useState("BUY");
   const [propertyType, setPropertyType] = useState("APARTMENT");
-  const [bhk, setBhk] = useState("3 BHK");
-  const [areaSqft, setAreaSqft] = useState("1650");
+  const [bhk, setBhk] = useState("");
+  const [areaSqft, setAreaSqft] = useState("");
 
   const [expectedPriceDisplay, setExpectedPriceDisplay] = useState("");
-  const [priceLakhs, setPriceLakhs] = useState("165");
+  const [priceLakhs, setPriceLakhs] = useState("");
   const [availability, setAvailability] = useState("Immediate");
   const [description, setDescription] = useState("");
 
-  const [photoChoice, setPhotoChoice] = useState("/images/interior-luxury-living.jpg");
+  const [photos, setPhotos] = useState<string[]>([]);
   const [documentsNote, setDocumentsNote] = useState("");
   const [consentAccepted, setConsentAccepted] = useState(true);
 
@@ -53,11 +54,11 @@ export function PostPropertyClient() {
           propertyType,
           bhk,
           areaSqft: Number(areaSqft) || 1200,
-          expectedPriceDisplay: expectedPriceDisplay || `₹${priceLakhs} Lakhs`,
-          priceLakhs: Number(priceLakhs) || 100,
+          expectedPriceDisplay: expectedPriceDisplay || (priceLakhs ? `₹${priceLakhs} Lakhs` : "Price on Request"),
+          priceLakhs: Number(priceLakhs) || 0,
           availability,
           description,
-          photos: [photoChoice],
+          photos,
           documentsNote,
         }),
       });
@@ -359,21 +360,13 @@ export function PostPropertyClient() {
             <h2 className="font-display text-2xl font-semibold">
               4. Photos, Documents &amp; Verification Consent
             </h2>
-            <div>
-              <label className="block text-xs font-medium mb-1">
-                Representative Property Category Image
-              </label>
-              <select
-                value={photoChoice}
-                onChange={(e) => setPhotoChoice(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-sm"
-              >
-                <option value="/images/interior-luxury-living.jpg">Luxury Apartment Interior</option>
-                <option value="/images/project-devanahalli-villas.jpg">Villa Exterior</option>
-                <option value="/images/project-kanakapura-plots.jpg">Residential Plot</option>
-                <option value="/images/project-sarjapur-enclave.jpg">Commercial / Residential Enclave</option>
-              </select>
-            </div>
+            <ImageUploadManager
+              images={photos}
+              onChange={setPhotos}
+              label="Upload Property Photos (Optional)"
+              helperText="Upload actual property, floor plan, or plot photos for advisor review."
+              maxImages={8}
+            />
             <div>
               <label className="block text-xs font-medium mb-1">
                 Title / Khata / RERA Document Note (Optional)

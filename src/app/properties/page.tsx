@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { CATEGORY_LABELS, buildWhatsAppUrl, safeJsonParse } from "@/lib/constants";
 import { buildPageMetadata } from "@/lib/seo";
 import { EnquiryForm } from "@/components/EnquiryForm";
+import { ProjectImagePlaceholder } from "@/components/ProjectImagePlaceholder";
 
 export const dynamic = "force-dynamic";
 
@@ -91,9 +92,7 @@ export default async function PropertiesPage({
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {properties.map((prop) => {
-          const images = safeJsonParse<string[]>(prop.images, [
-            "/images/interior-luxury-living.jpg",
-          ]);
+          const images = safeJsonParse<string[]>(prop.images, []);
           return (
             <article
               key={prop.id}
@@ -101,12 +100,16 @@ export default async function PropertiesPage({
             >
               <div>
                 <div className="relative h-52 bg-[#1C1C22]">
-                  <Image
-                    src={images[0]}
-                    alt={prop.title}
-                    fill
-                    className="object-cover"
-                  />
+                  {images[0] ? (
+                    <Image
+                      src={images[0]}
+                      alt={prop.title}
+                      fill
+                      className="object-cover"
+                    />
+                  ) : (
+                    <ProjectImagePlaceholder title={prop.title} />
+                  )}
                   <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#121216]/85 text-[#E7CFA4]">
                     {prop.transactionType} · {CATEGORY_LABELS[prop.propertyType] || prop.propertyType}
                   </span>

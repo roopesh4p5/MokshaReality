@@ -22,6 +22,8 @@ import {
   Layers,
   Ban,
 } from "lucide-react";
+import { ImageUploadManager } from "./ImageUploadManager";
+import { ComboboxEntityOption, SmartEntityCombobox } from "./SmartEntityCombobox";
 import {
   CanonicalColumnKey,
   ColumnMapping,
@@ -114,6 +116,50 @@ export function AdminBulkUploadClient({
   const [activeFilter, setActiveFilter] = useState<"ALL" | "DUPLICATES" | "NEW" | "WARNINGS">("ALL");
   const [expandedRawRows, setExpandedRawRows] = useState<Record<number, boolean>>({});
   const [commitResult, setCommitResult] = useState<CommitResponse | null>(null);
+
+  async function createBuilderOption(name: string): Promise<ComboboxEntityOption | null> {
+    const res = await fetch("/api/builders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setErrorMsg(data.error || "Unable to create builder.");
+      return null;
+    }
+    const b: LookupBuilder = data.builder;
+    setBuilders((prev) =>
+      prev.some((x) => x.id === b.id)
+        ? prev
+        : [...prev, b].sort((a, z) => a.name.localeCompare(z.name))
+    );
+    return b;
+  }
+
+  async function createLocalityOption(
+    name: string,
+    cityId: string
+  ): Promise<ComboboxEntityOption | null> {
+    if (!cityId) return null;
+    const res = await fetch("/api/localities", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, cityId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setErrorMsg(data.error || "Unable to create locality.");
+      return null;
+    }
+    const loc: LookupLocality = data.locality;
+    setLocalities((prev) =>
+      prev.some((x) => x.id === loc.id)
+        ? prev
+        : [...prev, loc].sort((a, z) => a.name.localeCompare(z.name))
+    );
+    return loc;
+  }
 
   function extractSheetRows(wb: XLSX.WorkBook, sheetName: string) {
     const ws = wb.Sheets[sheetName];
@@ -999,84 +1045,64 @@ export function AdminBulkUploadClient({
 
                         <div>
                           <label className="block text-[11px] font-medium text-[#6E685F] mb-1">
-                            Builder ({candidate.builderMatchedExisting ? "Matched" : "Auto-Create"})
+                            Builder ({candidate.builderMatchedExisting ? "Matched" : `Auto: ${candidate.builderName}`})
                           </label>
-                          <div className="flex gap-1.5">
-                            <select
-                              value={candidate.builderId || "__NEW__"}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                if (val === "__NEW__") {
-                                  updateItem(rowIndex, (p) => ({
-                                    ...p,
-                                    candidate: {
-                                      ...p.candidate,
-                                      builderId: null,
-                                      builderMatchedExisting: false,
-                                    },
-                                  }));
-                                } else {
-                                  const b = builders.find((x) => x.id === val);
-                                  if (b) {
-                                    updateItem(rowIndex, (p) => ({
-                                      ...p,
-                                      candidate: {
-                                        ...p.candidate,
-                                        builderId: b.id,
-                                        builderName: b.name,
-                                        builderMatchedExisting: true,
-                                      },
-                                    }));
-                                  }
-                                }
-                              }}
-                              className="w-full px-2.5 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs"
-                            >
-                              {!candidate.builderId && (
-                                <option value="__NEW__">
-                                  + New: {candidate.builderName}
-                                </option>
-                              )}
-                              {builders.map((b) => (
-                                <option key={b.id} value={b.id}>
-                                  {b.name}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
+                          <SmartEntityCombobox
+                            size="sm"
+                            entityLabel="Builder"
+                            options={builders}
+                            selectedId={candidate.builderId}
+                            placeholder={
+                              candidate.builderId
+                                ? "Search or add builder..."
+                                : `Auto-create "${candidate.builderName}" or search...`
+                            }
+                            onSelect={(opt) =>
+                              updateItem(rowIndex, (p) => ({
+                                ...p,
+                                candidate: {
+                                  ...p.candidate,
+                                  builderId: opt.id,
+                                  builderName: opt.name,
+                                  builderMatchedExisting: true,
+                                },
+                              }))
+                            }
+                            onCreateNew={createBuilderOption}
+                          />
                         </div>
 
                         <div>
                           <label className="block text-[11px] font-medium text-[#6E685F] mb-1">
                             Locality
                           </label>
-                          <select
-                            value={candidate.localityId}
-                            onChange={(e) => {
-                              const loc = localities.find((l) => l.id === e.target.value);
-                              if (loc) {
-                                const city = cities.find((c) => c.id === loc.cityId);
-                                updateItem(rowIndex, (p) => ({
-                                  ...p,
-                                  candidate: {
-                                    ...p.candidate,
-                                    localityId: loc.id,
-                                    localityName: loc.name,
-                                    cityId: loc.cityId,
-                                    cityName: city?.name || p.candidate.cityName,
-                                    localityInferred: false,
-                                  },
-                                }));
-                              }
+                          <SmartEntityCombobox
+                            size="sm"
+                            entityLabel="Locality"
+                            options={localities.filter(
+                              (l) => !candidate.cityId || l.cityId === candidate.cityId
+                            )}
+                            selectedId={candidate.localityId || null}
+                            placeholder="Type locality (e.g. Hebbal)..."
+                            onSelect={(opt) => {
+                              const loc = localities.find((l) => l.id === opt.id);
+                              const city = cities.find((c) => c.id === (loc?.cityId || candidate.cityId));
+                              updateItem(rowIndex, (p) => ({
+                                ...p,
+                                candidate: {
+                                  ...p.candidate,
+                                  localityId: opt.id,
+                                  localityName: opt.name,
+                                  cityId: loc?.cityId || p.candidate.cityId,
+                                  cityName: city?.name || p.candidate.cityName,
+                                  localityInferred: false,
+                                },
+                              }));
                             }}
-                            className="w-full px-2.5 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs"
-                          >
-                            {localities.map((l) => (
-                              <option key={l.id} value={l.id}>
-                                {l.name}
-                              </option>
-                            ))}
-                          </select>
+                            onCreateNew={(name) =>
+                              createLocalityOption(name, candidate.cityId || cities[0]?.id || "")
+                            }
+                          />
                         </div>
 
                         <div>
@@ -1246,6 +1272,18 @@ export function AdminBulkUploadClient({
                             ))}
                           </div>
                         )}
+                      </div>
+
+                      {/* Upload Project / Plot Images During Bulk Upload */}
+                      <div className="pt-3 border-t border-[#F0EAE0]">
+                        <ImageUploadManager
+                          compact
+                          images={candidate.images || []}
+                          onChange={(nextImages) =>
+                            updateCandidateField(rowIndex, "images", nextImages)
+                          }
+                          label="Upload Project / Plot Images (Optional)"
+                        />
                       </div>
                     </>
                   )}

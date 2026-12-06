@@ -12,6 +12,7 @@ import {
   safeJsonParse,
 } from "@/lib/constants";
 import { EnquiryForm } from "./EnquiryForm";
+import { ProjectImagePlaceholder } from "./ProjectImagePlaceholder";
 
 export interface ComparableProject {
   id: string;
@@ -129,14 +130,16 @@ export function CompareClient({
                     Comparison Criteria
                   </th>
                   {selectedProjects.map((p) => {
-                    const img = safeJsonParse<string[]>(p.images, [
-                      "/images/hero-luxury-residence.jpg",
-                    ])[0];
+                    const img = safeJsonParse<string[]>(p.images, [])[0];
                     return (
                       <th key={p.id} className="p-4 align-top w-64 border-l border-[#EFE9DF]">
                         <div className="space-y-2.5">
                           <div className="relative h-32 rounded-xl overflow-hidden bg-[#1C1C22]">
-                            <Image src={img} alt={p.title} fill className="object-cover" />
+                            {img ? (
+                              <Image src={img} alt={p.title} fill className="object-cover" />
+                            ) : (
+                              <ProjectImagePlaceholder title={p.title} />
+                            )}
                             <button
                               type="button"
                               onClick={() => toggleCompareProject(p.id)}

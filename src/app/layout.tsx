@@ -3,6 +3,7 @@ import "./globals.css";
 import { BRAND } from "@/lib/constants";
 import { buildOrganizationJsonLd, buildWebSiteJsonLd } from "@/lib/seo";
 import { UserPreferencesProvider } from "@/components/UserPreferencesProvider";
+import { DialogProvider } from "@/components/DialogProvider";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { FloatingConcierge } from "@/components/FloatingConcierge";
@@ -101,10 +102,12 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify([orgJsonLd, webSiteJsonLd]) }}
         />
         <UserPreferencesProvider>
-          <Navbar />
-          <main className="flex-1">{children}</main>
-          <Footer />
-          <FloatingConcierge />
+          <DialogProvider>
+            <Navbar />
+            <main className="flex-1">{children}</main>
+            <Footer />
+            <FloatingConcierge />
+          </DialogProvider>
         </UserPreferencesProvider>
       </body>
     </html>

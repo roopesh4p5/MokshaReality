@@ -212,14 +212,8 @@ const LOCALITY_KEYWORD_ALIASES: { keywords: string[]; slug: string; latOffset?: 
   { keywords: ["bannerghatta", "hulimavu", "gottigere", "arekere"], slug: "bannerghatta-road" },
 ];
 
-const CATEGORY_DEFAULT_IMAGES: Record<ParsedProjectCandidate["category"], string[]> = {
-  APARTMENT: ["/images/project-whitefield-towers.jpg", "/images/interior-luxury-living.jpg"],
-  VILLA: ["/images/project-devanahalli-villas.jpg", "/images/interior-luxury-living.jpg"],
-  PLOT: ["/images/project-kanakapura-plots.jpg", "/images/hero-luxury-residence.jpg"],
-  TOWNSHIP: ["/images/project-sarjapur-enclave.jpg", "/images/project-whitefield-towers.jpg"],
-  COMMERCIAL: ["/images/project-bengaluru-commercial.jpg", "/images/hero-luxury-residence.jpg"],
-  INDEPENDENT_HOUSE: ["/images/project-devanahalli-villas.jpg", "/images/interior-luxury-living.jpg"],
-};
+// Empty by default until real project/plot photos are uploaded by the admin
+const EMPTY_PROJECT_IMAGES: string[] = [];
 
 export function slugify(input: string): string {
   return input
@@ -618,7 +612,6 @@ function parseDimensionsAndPrices(
   pricingNote: string | null;
 } {
   const text = cleanText(rawDimPrice);
-  const defaultImg = CATEGORY_DEFAULT_IMAGES[category][1] || CATEGORY_DEFAULT_IMAGES[category][0];
 
   if (!text) {
     const bhkTags = landBhkHint.length > 0 ? landBhkHint.join(",") : category === "PLOT" ? "PLOT" : "2,3";
@@ -728,7 +721,7 @@ function parseDimensionsAndPrices(
         config: `${block.bhkNum} BHK`,
         areaSqft,
         priceNote,
-        image: defaultImg,
+        image: "",
       });
     }
   } else {
@@ -1106,7 +1099,7 @@ export function parseRawRowToCandidate(
     highlights: Array.from(new Set(highlights)).slice(0, 10),
     amenities: specInfo.amenities,
     floorPlans: dimPrice.floorPlans,
-    images: CATEGORY_DEFAULT_IMAGES[category],
+    images: EMPTY_PROJECT_IMAGES,
     mapUrl: specInfo.mapUrl,
     warnings,
   };

@@ -19,6 +19,7 @@ import {
   safeJsonParse,
 } from "@/lib/constants";
 import { useUserPreferences } from "./UserPreferencesProvider";
+import { ProjectImagePlaceholder } from "./ProjectImagePlaceholder";
 
 export interface ProjectCardData {
   id: string;
@@ -45,8 +46,8 @@ export function ProjectCard({ project }: { project: ProjectCardData }) {
     useUserPreferences();
   const [limitNotice, setLimitNotice] = useState(false);
 
-  const images = safeJsonParse<string[]>(project.images, ["/images/hero-luxury-residence.jpg"]);
-  const coverImage = images[0] || "/images/hero-luxury-residence.jpg";
+  const images = safeJsonParse<string[]>(project.images, []);
+  const coverImage = images[0] || null;
   const statusMeta = PROJECT_STATUS_META[project.status] || {
     label: project.status,
     badgeClass: "bg-stone-800 text-white",
@@ -67,13 +68,17 @@ export function ProjectCard({ project }: { project: ProjectCardData }) {
     <article className="luxury-card rounded-2xl overflow-hidden flex flex-col">
       <div className="relative h-56 w-full bg-[#1C1C22] overflow-hidden group">
         <Link href={`/projects/${project.slug}`} className="block w-full h-full">
-          <Image
-            src={coverImage}
-            alt={`${project.title} in ${project.locality.name}, ${project.city.name}`}
-            fill
-            className="object-cover group-hover:scale-105 transition duration-500"
-            sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          />
+          {coverImage ? (
+            <Image
+              src={coverImage}
+              alt={`${project.title} in ${project.locality.name}, ${project.city.name}`}
+              fill
+              className="object-cover group-hover:scale-105 transition duration-500"
+              sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            />
+          ) : (
+            <ProjectImagePlaceholder title={project.title} />
+          )}
         </Link>
 
         {/* Top badges */}

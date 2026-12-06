@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
         priceLakhs: Number(body.priceLakhs) || 100,
         availability: body.availability || "Immediate",
         description: body.description || "",
-        photos: JSON.stringify(body.photos || ["/images/interior-luxury-living.jpg"]),
+        photos: JSON.stringify(Array.isArray(body.photos) ? body.photos : []),
         documentsNote: body.documentsNote || null,
         status: "PENDING_REVIEW",
       },

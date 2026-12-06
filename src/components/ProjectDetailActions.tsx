@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { BRAND, buildProjectWhatsAppUrl } from "@/lib/constants";
 import { useUserPreferences } from "./UserPreferencesProvider";
+import { useDialog } from "./DialogProvider";
 
 export function ProjectDetailActions({
   projectId,
@@ -29,6 +30,7 @@ export function ProjectDetailActions({
 }) {
   const { savedProjectIds, compareProjectIds, toggleSaveProject, toggleCompareProject } =
     useUserPreferences();
+  const dialog = useDialog();
 
   const [visitOpen, setVisitOpen] = useState(false);
   const [customerName, setCustomerName] = useState("");
@@ -137,10 +139,15 @@ export function ProjectDetailActions({
 
         <button
           type="button"
-          onClick={() => {
+          onClick={async () => {
             const res = toggleCompareProject(projectId);
             if (res.limitReached) {
-              alert("You can compare up to 3 projects at once.");
+              await dialog.alert({
+                title: "Comparison Limit Reached",
+                message: "You can compare up to 3 projects at once.",
+                note: "Remove one project from your compare tray to add another.",
+                tone: "info",
+              });
             }
           }}
           className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full border text-xs font-semibold transition ${

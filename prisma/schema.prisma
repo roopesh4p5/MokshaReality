@@ -277,3 +277,12 @@ model Testimonial {
   isFeatured  Boolean  @default(true)
   createdAt   DateTime @default(now())
 }
+
+model MediaAsset {
+  id        String   @id @default(cuid())
+  filename  String
+  mimeType  String
+  sizeBytes Int
+  data      Bytes
+  createdAt DateTime @default(now())
+}

@@ -14,7 +14,23 @@ export default async function AdminProjectsPage() {
 
   const [projects, builders, cities, localities] = await Promise.all([
     prisma.project.findMany({
-      include: {
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        status: true,
+        category: true,
+        priceDisplay: true,
+        priceQualifier: true,
+        configurations: true,
+        possessionDate: true,
+        totalLandArea: true,
+        unitsCount: true,
+        reraNumber: true,
+        reraStatus: true,
+        isFeatured: true,
+        publishStatus: true,
+        images: true,
         builder: { select: { name: true } },
         city: { select: { name: true } },
         locality: { select: { name: true } },

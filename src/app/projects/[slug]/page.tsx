@@ -30,6 +30,7 @@ import { ProjectDetailActions } from "@/components/ProjectDetailActions";
 import { BengaluruMapLibre } from "@/components/BengaluruMapLibre";
 import { EnquiryForm } from "@/components/EnquiryForm";
 import { ProjectCard } from "@/components/ProjectCard";
+import { ProjectImagePlaceholder } from "@/components/ProjectImagePlaceholder";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,7 @@ export async function generateMetadata({
     return { title: "Project Not Found" };
   }
 
-  const images = safeJsonParse<string[]>(project.images, ["/images/hero-luxury-residence.jpg"]);
+  const images = safeJsonParse<string[]>(project.images, []);
   const title =
     project.seoTitle ||
     `${project.title} in ${project.locality.name}, ${project.city.name} | ${BRAND.name}`;
@@ -101,7 +102,7 @@ export default async function ProjectDetailPage({
     take: 3,
   });
 
-  const images = safeJsonParse<string[]>(project.images, ["/images/hero-luxury-residence.jpg"]);
+  const images = safeJsonParse<string[]>(project.images, []);
   const highlights = safeJsonParse<string[]>(project.highlights, []);
   const amenities = safeJsonParse<string[]>(project.amenities, []);
   const floorPlans = safeJsonParse<
@@ -216,34 +217,43 @@ export default async function ProjectDetailPage({
         />
 
         {/* Photo Gallery */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-8 relative h-72 sm:h-[420px] rounded-2xl overflow-hidden bg-[#1C1C22]">
-            <Image
-              src={images[0]}
-              alt={project.title}
-              fill
-              priority
-              className="object-cover"
+        {images.length > 0 ? (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-8 relative h-72 sm:h-[420px] rounded-2xl overflow-hidden bg-[#1C1C22]">
+              <Image
+                src={images[0]}
+                alt={project.title}
+                fill
+                priority
+                className="object-cover"
+              />
+            </div>
+            <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-4">
+              {(images.slice(1, 3).length > 0 ? images.slice(1, 3) : [images[0]]).map(
+                (img, idx) => (
+                  <div
+                    key={idx}
+                    className="relative h-40 lg:h-[202px] rounded-2xl overflow-hidden bg-[#1C1C22]"
+                  >
+                    <Image
+                      src={img}
+                      alt={`${project.title} gallery view ${idx + 2}`}
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="h-64 sm:h-80 rounded-2xl overflow-hidden border border-[#E6DFD3]">
+            <ProjectImagePlaceholder
+              title={project.title}
+              subtitle="Project Photos Coming Soon"
             />
           </div>
-          <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-4">
-            {(images.slice(1, 3).length > 0 ? images.slice(1, 3) : [images[0]]).map(
-              (img, idx) => (
-                <div
-                  key={idx}
-                  className="relative h-40 lg:h-[202px] rounded-2xl overflow-hidden bg-[#1C1C22]"
-                >
-                  <Image
-                    src={img}
-                    alt={`${project.title} gallery view ${idx + 2}`}
-                    fill
-                    className="object-cover"
-                  />
-                </div>
-              )
-            )}
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Main Content + Sticky Enquiry Sidebar */}
@@ -375,12 +385,16 @@ export default async function ProjectDetailPage({
                     className="bg-white border border-[#E6DFD3] rounded-2xl overflow-hidden"
                   >
                     <div className="relative h-44 bg-[#1C1C22]">
-                      <Image
-                        src={fp.image || images[0]}
-                        alt={fp.title}
-                        fill
-                        className="object-cover"
-                      />
+                      {fp.image || images[0] ? (
+                        <Image
+                          src={fp.image || images[0]}
+                          alt={fp.title}
+                          fill
+                          className="object-cover"
+                        />
+                      ) : (
+                        <ProjectImagePlaceholder title={fp.title} subtitle={fp.config} />
+                      )}
                     </div>
                     <div className="p-4 space-y-1">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8A6D3B]">

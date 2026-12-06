@@ -44,9 +44,9 @@ export function AdminShell({
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F2EC] flex flex-col lg:flex-row">
+    <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[#F5F2EC] flex flex-col lg:flex-row">
       {/* Sidebar */}
-      <aside className="w-full lg:w-64 bg-[#121216] text-[#FAF8F5] border-b lg:border-b-0 lg:border-r border-[#2A2A32] p-5 flex flex-col justify-between gap-6 shrink-0 overflow-hidden">
+      <aside className="w-full lg:w-64 lg:h-screen lg:overflow-y-auto bg-[#121216] text-[#FAF8F5] border-b lg:border-b-0 lg:border-r border-[#2A2A32] p-5 flex flex-col justify-between gap-6 shrink-0 overflow-hidden">
         <div className="space-y-6">
           <MokshaLogo variant="light" compact />
 
@@ -103,7 +103,7 @@ export function AdminShell({
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 min-w-0 p-5 sm:p-8 overflow-x-hidden">{children}</div>
+      <div className="flex-1 min-w-0 lg:h-screen lg:overflow-y-auto p-5 sm:p-8 overflow-x-hidden">{children}</div>
     </div>
   );
 }
