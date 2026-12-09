@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Download,
   AlertTriangle,
@@ -24,6 +24,8 @@ import {
 } from "@/lib/constants";
 import { formatRoleLabel } from "@/lib/roles";
 import { useToast } from "./ToastProvider";
+import { PaginationControls } from "./PaginationControls";
+import type { PaginationMeta } from "@/lib/pagination";
 
 interface ActivityRow {
   id: string;
@@ -108,14 +110,27 @@ function toDatetimeLocalValue(iso: string | null) {
   )}:${pad(d.getMinutes())}`;
 }
 
+interface LeadCounts {
+  all: number;
+  hot: number;
+  warm: number;
+  cold: number;
+  due: number;
+  unassigned: number;
+}
+
 export function AdminLeadsClient({
   initialLeads,
+  initialPagination,
+  initialCounts,
   salesUsers,
   projects,
   localities,
   permissions,
 }: {
   initialLeads: LeadRow[];
+  initialPagination: PaginationMeta;
+  initialCounts: LeadCounts;
   salesUsers: SalesUser[];
   projects: ProjectOption[];
   localities: string[];
@@ -123,6 +138,10 @@ export function AdminLeadsClient({
 }) {
   const toast = useToast();
   const [leads, setLeads] = useState(initialLeads);
+  const [pagination, setPagination] = useState<PaginationMeta>(initialPagination);
+  const [counts, setCounts] = useState<LeadCounts>(initialCounts);
+  const [loadingPage, setLoadingPage] = useState(false);
+
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [tempFilter, setTempFilter] = useState("ALL");
   const [localityFilter, setLocalityFilter] = useState("ALL");
@@ -131,6 +150,8 @@ export function AdminLeadsClient({
   const [search, setSearch] = useState("");
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [nowMs] = useState<number>(() => Date.now());
+  const requestIdRef = useRef(0);
+  const hasMountedRef = useRef(false);
 
   // Add Lead Modal state (Marketing / Admin / Super Admin)
   const [showAddLeadModal, setShowAddLeadModal] = useState(false);
@@ -175,75 +196,83 @@ export function AdminLeadsClient({
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [localities, leads]);
 
-  const counts = useMemo(() => {
-    const dueCutoff = nowMs + 86400000;
-    let hot = 0;
-    let warm = 0;
-    let cold = 0;
-    let unassigned = 0;
-    let due = 0;
+  const fetchLeadsPage = useCallback(
+    async (opts: {
+      page: number;
+      limit: number;
+      q: string;
+      status: string;
+      temperature: string;
+      locality: string;
+      assignedToId: string;
+      dueOnly: boolean;
+    }) => {
+      const reqId = ++requestIdRef.current;
+      setLoadingPage(true);
+      try {
+        const params = new URLSearchParams({
+          page: String(opts.page),
+          limit: String(opts.limit),
+          includeCounts: "1",
+        });
+        if (opts.q.trim()) params.set("q", opts.q.trim());
+        if (opts.status !== "ALL") params.set("status", opts.status);
+        if (opts.temperature !== "ALL") params.set("temperature", opts.temperature);
+        if (opts.locality !== "ALL") params.set("locality", opts.locality);
+        if (opts.assignedToId !== "ALL") params.set("assignedToId", opts.assignedToId);
+        if (opts.dueOnly) params.set("dueOnly", "1");
 
-    for (const l of leads) {
-      if (l.leadTemperature === "HOT") hot += 1;
-      else if (l.leadTemperature === "COLD") cold += 1;
-      else warm += 1;
-
-      if (!l.assignedToId) unassigned += 1;
-      if (
-        l.nextFollowUp &&
-        l.status !== "CONVERTED" &&
-        l.status !== "LOST_ON_HOLD" &&
-        new Date(l.nextFollowUp).getTime() <= dueCutoff
-      ) {
-        due += 1;
+        const res = await fetch(`/api/leads?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (reqId !== requestIdRef.current) return;
+        setLeads(data.leads || []);
+        if (data.pagination) setPagination(data.pagination);
+        if (data.counts) setCounts(data.counts);
+      } catch {
+        toast.error("Network error", "Could not load leads.");
+      } finally {
+        if (reqId === requestIdRef.current) setLoadingPage(false);
       }
+    },
+    [toast]
+  );
+
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
     }
-    return { hot, warm, cold, unassigned, due };
-  }, [leads, nowMs]);
+    const timer = setTimeout(() => {
+      void fetchLeadsPage({
+        page: 1,
+        limit: pagination.limit,
+        q: search,
+        status: statusFilter,
+        temperature: tempFilter,
+        locality: localityFilter,
+        assignedToId: assigneeFilter,
+        dueOnly: onlyFollowUpsDue,
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
 
-  const filtered = useMemo(() => {
-    const dueCutoff = nowMs + 86400000;
-    return leads.filter((l) => {
-      if (statusFilter !== "ALL" && l.status !== statusFilter) return false;
-      if (tempFilter !== "ALL" && l.leadTemperature !== tempFilter) return false;
-      if (localityFilter !== "ALL" && l.preferredLocality !== localityFilter) return false;
-      if (assigneeFilter === "UNASSIGNED" && l.assignedToId) return false;
-      if (
-        assigneeFilter !== "ALL" &&
-        assigneeFilter !== "UNASSIGNED" &&
-        l.assignedToId !== assigneeFilter
-      ) {
-        return false;
-      }
-      if (onlyFollowUpsDue) {
-        if (
-          !l.nextFollowUp ||
-          l.status === "CONVERTED" ||
-          l.status === "LOST_ON_HOLD" ||
-          new Date(l.nextFollowUp).getTime() > dueCutoff
-        ) {
-          return false;
-        }
-      }
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        const hay = `${l.name} ${l.phone} ${l.leadCode} ${l.preferredLocality || ""} ${
-          l.city || ""
-        } ${l.interestedProjectName || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [
-    leads,
-    statusFilter,
-    tempFilter,
-    localityFilter,
-    assigneeFilter,
-    onlyFollowUpsDue,
-    search,
-    nowMs,
-  ]);
+  const exportCsvUrl = useMemo(() => {
+    const params = new URLSearchParams({ format: "csv" });
+    if (search.trim()) params.set("q", search.trim());
+    if (statusFilter !== "ALL") params.set("status", statusFilter);
+    if (tempFilter !== "ALL") params.set("temperature", tempFilter);
+    if (localityFilter !== "ALL") params.set("locality", localityFilter);
+    if (assigneeFilter !== "ALL") params.set("assignedToId", assigneeFilter);
+    if (onlyFollowUpsDue) params.set("dueOnly", "1");
+    return `/api/leads?${params.toString()}`;
+  }, [search, statusFilter, tempFilter, localityFilter, assigneeFilter, onlyFollowUpsDue]);
+
+  const filtered = leads;
 
   const activeLead = leads.find((l) => l.id === selectedLeadId) || null;
 
@@ -356,9 +385,6 @@ export function AdminLeadsClient({
         toast.error("Could not add lead", data.error || "Could not create client lead.");
         return;
       }
-      if (data.lead) {
-        setLeads((prev) => [data.lead, ...prev]);
-      }
       setShowAddLeadModal(false);
       setNewName("");
       setNewPhone("");
@@ -374,6 +400,16 @@ export function AdminLeadsClient({
         `Added client lead ${data.lead?.name || newName}`,
         `Lead Ref: ${data.leadCode}`
       );
+      void fetchLeadsPage({
+        page: 1,
+        limit: pagination.limit,
+        q: search,
+        status: statusFilter,
+        temperature: tempFilter,
+        locality: localityFilter,
+        assignedToId: assigneeFilter,
+        dueOnly: onlyFollowUpsDue,
+      });
     } catch {
       toast.error("Network error", "Could not create client lead.");
     } finally {
@@ -427,7 +463,7 @@ export function AdminLeadsClient({
                 : "Digital Marketing Lead Capture"}
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#141418]">
-            Lead Management CRM ({filtered.length})
+            Lead Management CRM ({pagination.total})
           </h1>
         </div>
 
@@ -442,14 +478,13 @@ export function AdminLeadsClient({
               Add Lead
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => window.location.assign("/api/leads?format=csv")}
+          <a
+            href={exportCsvUrl}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#121216] text-[#FAF8F5] text-xs font-semibold hover:bg-[#26262E]"
           >
             <Download className="w-4 h-4 text-[#C8A46B]" />
             Export CSV
-          </button>
+          </a>
         </div>
       </div>
 
@@ -461,6 +496,16 @@ export function AdminLeadsClient({
             setTempFilter("ALL");
             setOnlyFollowUpsDue(false);
             setAssigneeFilter("ALL");
+            void fetchLeadsPage({
+              page: 1,
+              limit: pagination.limit,
+              q: search,
+              status: statusFilter,
+              temperature: "ALL",
+              locality: localityFilter,
+              assignedToId: "ALL",
+              dueOnly: false,
+            });
           }}
           className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
             tempFilter === "ALL" && !onlyFollowUpsDue && assigneeFilter === "ALL"
@@ -468,11 +513,24 @@ export function AdminLeadsClient({
               : "bg-white border-[#E6DFD3] text-[#5D5850]"
           }`}
         >
-          All ({leads.length})
+          All ({counts.all})
         </button>
         <button
           type="button"
-          onClick={() => setTempFilter((prev) => (prev === "HOT" ? "ALL" : "HOT"))}
+          onClick={() => {
+            const nextTemp = tempFilter === "HOT" ? "ALL" : "HOT";
+            setTempFilter(nextTemp);
+            void fetchLeadsPage({
+              page: 1,
+              limit: pagination.limit,
+              q: search,
+              status: statusFilter,
+              temperature: nextTemp,
+              locality: localityFilter,
+              assignedToId: assigneeFilter,
+              dueOnly: onlyFollowUpsDue,
+            });
+          }}
           className={`inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
             tempFilter === "HOT"
               ? "bg-rose-600 text-white border-rose-600"
@@ -483,7 +541,20 @@ export function AdminLeadsClient({
         </button>
         <button
           type="button"
-          onClick={() => setTempFilter((prev) => (prev === "WARM" ? "ALL" : "WARM"))}
+          onClick={() => {
+            const nextTemp = tempFilter === "WARM" ? "ALL" : "WARM";
+            setTempFilter(nextTemp);
+            void fetchLeadsPage({
+              page: 1,
+              limit: pagination.limit,
+              q: search,
+              status: statusFilter,
+              temperature: nextTemp,
+              locality: localityFilter,
+              assignedToId: assigneeFilter,
+              dueOnly: onlyFollowUpsDue,
+            });
+          }}
           className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
             tempFilter === "WARM"
               ? "bg-amber-600 text-white border-amber-600"
@@ -494,7 +565,20 @@ export function AdminLeadsClient({
         </button>
         <button
           type="button"
-          onClick={() => setTempFilter((prev) => (prev === "COLD" ? "ALL" : "COLD"))}
+          onClick={() => {
+            const nextTemp = tempFilter === "COLD" ? "ALL" : "COLD";
+            setTempFilter(nextTemp);
+            void fetchLeadsPage({
+              page: 1,
+              limit: pagination.limit,
+              q: search,
+              status: statusFilter,
+              temperature: nextTemp,
+              locality: localityFilter,
+              assignedToId: assigneeFilter,
+              dueOnly: onlyFollowUpsDue,
+            });
+          }}
           className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
             tempFilter === "COLD"
               ? "bg-sky-700 text-white border-sky-700"
@@ -505,7 +589,20 @@ export function AdminLeadsClient({
         </button>
         <button
           type="button"
-          onClick={() => setOnlyFollowUpsDue((v) => !v)}
+          onClick={() => {
+            const nextDue = !onlyFollowUpsDue;
+            setOnlyFollowUpsDue(nextDue);
+            void fetchLeadsPage({
+              page: 1,
+              limit: pagination.limit,
+              q: search,
+              status: statusFilter,
+              temperature: tempFilter,
+              locality: localityFilter,
+              assignedToId: assigneeFilter,
+              dueOnly: nextDue,
+            });
+          }}
           className={`inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
             onlyFollowUpsDue
               ? "bg-[#8A6D3B] text-white border-[#8A6D3B]"
@@ -517,9 +614,20 @@ export function AdminLeadsClient({
         {permissions.canAssign && (
           <button
             type="button"
-            onClick={() =>
-              setAssigneeFilter((prev) => (prev === "UNASSIGNED" ? "ALL" : "UNASSIGNED"))
-            }
+            onClick={() => {
+              const nextAssignee = assigneeFilter === "UNASSIGNED" ? "ALL" : "UNASSIGNED";
+              setAssigneeFilter(nextAssignee);
+              void fetchLeadsPage({
+                page: 1,
+                limit: pagination.limit,
+                q: search,
+                status: statusFilter,
+                temperature: tempFilter,
+                locality: localityFilter,
+                assignedToId: nextAssignee,
+                dueOnly: onlyFollowUpsDue,
+              });
+            }}
             className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
               assigneeFilter === "UNASSIGNED"
                 ? "bg-[#121216] text-[#E6C994] border-[#C8A46B]"
@@ -542,7 +650,20 @@ export function AdminLeadsClient({
         />
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            const nextStatus = e.target.value;
+            setStatusFilter(nextStatus);
+            void fetchLeadsPage({
+              page: 1,
+              limit: pagination.limit,
+              q: search,
+              status: nextStatus,
+              temperature: tempFilter,
+              locality: localityFilter,
+              assignedToId: assigneeFilter,
+              dueOnly: onlyFollowUpsDue,
+            });
+          }}
           className="px-3 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs font-medium"
         >
           <option value="ALL">All Pipeline Stages</option>
@@ -554,7 +675,20 @@ export function AdminLeadsClient({
         </select>
         <select
           value={localityFilter}
-          onChange={(e) => setLocalityFilter(e.target.value)}
+          onChange={(e) => {
+            const nextLoc = e.target.value;
+            setLocalityFilter(nextLoc);
+            void fetchLeadsPage({
+              page: 1,
+              limit: pagination.limit,
+              q: search,
+              status: statusFilter,
+              temperature: tempFilter,
+              locality: nextLoc,
+              assignedToId: assigneeFilter,
+              dueOnly: onlyFollowUpsDue,
+            });
+          }}
           className="px-3 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs font-medium"
         >
           <option value="ALL">All Locations</option>
@@ -567,7 +701,20 @@ export function AdminLeadsClient({
         {!permissions.isSalesExec && (
           <select
             value={assigneeFilter}
-            onChange={(e) => setAssigneeFilter(e.target.value)}
+            onChange={(e) => {
+              const nextAssignee = e.target.value;
+              setAssigneeFilter(nextAssignee);
+              void fetchLeadsPage({
+                page: 1,
+                limit: pagination.limit,
+                q: search,
+                status: statusFilter,
+                temperature: tempFilter,
+                locality: localityFilter,
+                assignedToId: nextAssignee,
+                dueOnly: onlyFollowUpsDue,
+              });
+            }}
             className="px-3 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs font-medium"
           >
             <option value="ALL">All Assignees</option>
@@ -768,6 +915,36 @@ export function AdminLeadsClient({
           </tbody>
         </table>
       </div>
+
+      <PaginationControls
+        pagination={pagination}
+        loading={loadingPage}
+        itemLabel="leads"
+        onPageChange={(nextPage) =>
+          void fetchLeadsPage({
+            page: nextPage,
+            limit: pagination.limit,
+            q: search,
+            status: statusFilter,
+            temperature: tempFilter,
+            locality: localityFilter,
+            assignedToId: assigneeFilter,
+            dueOnly: onlyFollowUpsDue,
+          })
+        }
+        onLimitChange={(nextLimit) =>
+          void fetchLeadsPage({
+            page: 1,
+            limit: nextLimit,
+            q: search,
+            status: statusFilter,
+            temperature: tempFilter,
+            locality: localityFilter,
+            assignedToId: assigneeFilter,
+            dueOnly: onlyFollowUpsDue,
+          })
+        }
+      />
 
       {/* Add Client Lead Modal (Marketing / Admin / Super Admin) */}
       {showAddLeadModal && permissions.canCreateLead && (

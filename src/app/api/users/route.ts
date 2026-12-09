@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   canManageUsers,
@@ -11,9 +12,10 @@ import {
   resolveRequestBaseUrl,
   sendTeamInviteEmail,
 } from "@/lib/mailer";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 import { serializeTeamUser, TEAM_USER_DB_SELECT } from "@/lib/user-serializer";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await getAdminSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -25,12 +27,78 @@ export async function GET() {
     );
   }
 
+  const { searchParams } = new URL(req.url);
+  const { page, limit, q } = parsePaginationParams(searchParams);
+  const role = searchParams.get("role")?.trim();
+  const onboardingStatus = searchParams.get("status")?.trim();
+
+  const andFilters: Prisma.UserWhereInput[] = [];
+  if (role && role !== "ALL") {
+    andFilters.push({ role });
+  }
+
+  const now = new Date();
+  if (onboardingStatus && onboardingStatus !== "ALL") {
+    if (onboardingStatus === "INACTIVE") {
+      andFilters.push({ active: false });
+    } else if (onboardingStatus === "ACTIVE") {
+      andFilters.push({ active: true, passwordHash: { not: "" }, totpEnabled: true });
+    } else if (onboardingStatus === "PENDING_2FA") {
+      andFilters.push({ active: true, passwordHash: { not: "" }, totpEnabled: false });
+    } else if (onboardingStatus === "INVITE_FAILED") {
+      andFilters.push({
+        active: true,
+        passwordHash: "",
+        OR: [{ inviteEmailError: { not: null } }, { inviteSentAt: null }],
+      });
+    } else if (onboardingStatus === "INVITE_EXPIRED") {
+      andFilters.push({
+        active: true,
+        passwordHash: "",
+        inviteEmailError: null,
+        inviteSentAt: { not: null },
+        inviteExpiresAt: { lt: now },
+      });
+    } else if (onboardingStatus === "INVITE_SENT") {
+      andFilters.push({
+        active: true,
+        passwordHash: "",
+        inviteEmailError: null,
+        inviteSentAt: { not: null },
+        OR: [{ inviteExpiresAt: null }, { inviteExpiresAt: { gte: now } }],
+      });
+    }
+  }
+
+  if (q) {
+    andFilters.push({
+      OR: [
+        { name: { contains: q, mode: "insensitive" } },
+        { email: { contains: q, mode: "insensitive" } },
+        { phone: { contains: q, mode: "insensitive" } },
+        { role: { contains: q, mode: "insensitive" } },
+      ],
+    });
+  }
+
+  const where: Prisma.UserWhereInput = andFilters.length > 0 ? { AND: andFilters } : {};
+
+  const total = await prisma.user.count({ where });
+  const pagination = buildPaginationMeta({ page, limit, total });
+  const skip = (pagination.page - 1) * pagination.limit;
+
   const users = await prisma.user.findMany({
+    where,
     select: TEAM_USER_DB_SELECT,
     orderBy: [{ role: "asc" }, { name: "asc" }],
+    skip,
+    take: pagination.limit,
   });
 
-  return NextResponse.json({ users: users.map(serializeTeamUser) });
+  return NextResponse.json({
+    users: users.map(serializeTeamUser),
+    pagination,
+  });
 }
 
 export async function POST(req: NextRequest) {

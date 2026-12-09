@@ -41,6 +41,7 @@ export function ProjectFiltersBar({
     } else {
       next.delete(key);
     }
+    next.delete("page");
     router.push(`${basePath}?${next.toString()}`);
   }
 

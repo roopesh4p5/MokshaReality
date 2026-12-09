@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession, canAccessModule } from "@/lib/auth";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const includeAll = searchParams.get("all") === "1";
+  const summary = searchParams.get("summary") === "1";
 
   if (includeAll) {
     const session = await getAdminSession();
@@ -13,17 +16,102 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const projects = await prisma.project.findMany({
-    where: includeAll ? {} : { publishStatus: "PUBLISHED" },
-    include: {
-      builder: { select: { id: true, name: true, slug: true } },
-      city: { select: { id: true, name: true, slug: true } },
-      locality: { select: { id: true, name: true, slug: true } },
-    },
-    orderBy: [{ isFeatured: "desc" }, { homepageOrder: "asc" }, { createdAt: "desc" }],
-  });
+  const { page, limit, q } = parsePaginationParams(searchParams);
+  const publishStatus = searchParams.get("publishStatus")?.trim();
+  const status = searchParams.get("status")?.trim();
+  const category = searchParams.get("category")?.trim();
+  const citySlug = searchParams.get("city")?.trim();
+  const localitySlug = searchParams.get("locality")?.trim();
+  const rera = searchParams.get("rera")?.trim();
+  const bhk = searchParams.get("bhk")?.trim();
+  const maxPriceRaw = searchParams.get("maxPrice");
+  const maxPrice = maxPriceRaw ? Number(maxPriceRaw) : undefined;
+  const sort = searchParams.get("sort")?.trim() || (includeAll ? "created_desc" : "featured");
 
-  return NextResponse.json({ projects });
+  const where: Prisma.ProjectWhereInput = {};
+  if (!includeAll) {
+    where.publishStatus = "PUBLISHED";
+  } else if (publishStatus && publishStatus !== "ALL") {
+    where.publishStatus = publishStatus;
+  }
+
+  if (status && status !== "ALL") where.status = status;
+  if (category && category !== "ALL") where.category = category;
+  if (citySlug) where.city = { slug: citySlug };
+  if (localitySlug) where.locality = { slug: localitySlug };
+  if (rera === "VERIFIED") where.reraStatus = "VERIFIED";
+  if (bhk) where.bhkTags = { contains: bhk, mode: "insensitive" };
+  if (maxPrice !== undefined && Number.isFinite(maxPrice) && maxPrice > 0) {
+    where.priceMinLakhs = { lte: maxPrice };
+  }
+
+  if (q) {
+    where.OR = [
+      { title: { contains: q, mode: "insensitive" } },
+      { slug: { contains: q, mode: "insensitive" } },
+      { address: { contains: q, mode: "insensitive" } },
+      { configurations: { contains: q, mode: "insensitive" } },
+      { reraNumber: { contains: q, mode: "insensitive" } },
+      { builder: { name: { contains: q, mode: "insensitive" } } },
+      { locality: { name: { contains: q, mode: "insensitive" } } },
+      { city: { name: { contains: q, mode: "insensitive" } } },
+    ];
+  }
+
+  let orderBy: Prisma.ProjectOrderByWithRelationInput[] = [
+    { isFeatured: "desc" },
+    { homepageOrder: "asc" },
+    { createdAt: "desc" },
+  ];
+  if (sort === "created_desc" || sort === "newest") orderBy = [{ createdAt: "desc" }];
+  if (sort === "price_asc") orderBy = [{ priceMinLakhs: "asc" }];
+  if (sort === "price_desc") orderBy = [{ priceMinLakhs: "desc" }];
+
+  const total = await prisma.project.count({ where });
+  const pagination = buildPaginationMeta({ page, limit, total });
+  const skip = (pagination.page - 1) * pagination.limit;
+
+  const projects = summary
+    ? await prisma.project.findMany({
+        where,
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          status: true,
+          category: true,
+          priceDisplay: true,
+          priceQualifier: true,
+          configurations: true,
+          possessionDate: true,
+          totalLandArea: true,
+          unitsCount: true,
+          reraNumber: true,
+          reraStatus: true,
+          isFeatured: true,
+          publishStatus: true,
+          images: true,
+          builder: { select: { name: true } },
+          city: { select: { name: true } },
+          locality: { select: { name: true } },
+        },
+        orderBy,
+        skip,
+        take: pagination.limit,
+      })
+    : await prisma.project.findMany({
+        where,
+        include: {
+          builder: { select: { id: true, name: true, slug: true } },
+          city: { select: { id: true, name: true, slug: true } },
+          locality: { select: { id: true, name: true, slug: true } },
+        },
+        orderBy,
+        skip,
+        take: pagination.limit,
+      });
+
+  return NextResponse.json({ projects, pagination });
 }
 
 export async function POST(req: NextRequest) {

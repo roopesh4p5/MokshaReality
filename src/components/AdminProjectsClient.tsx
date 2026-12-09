@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Plus,
@@ -22,6 +22,8 @@ import { useDialog } from "./DialogProvider";
 import { useToast } from "./ToastProvider";
 import { ImageUploadManager } from "./ImageUploadManager";
 import { ComboboxEntityOption, SmartEntityCombobox } from "./SmartEntityCombobox";
+import { PaginationControls } from "./PaginationControls";
+import type { PaginationMeta } from "@/lib/pagination";
 
 interface AdminProjectRow {
   id: string;
@@ -142,11 +144,13 @@ function emptyFormState(
 
 export function AdminProjectsClient({
   initialProjects,
+  initialPagination,
   builders: initialBuilders,
   cities,
   localities: initialLocalities,
 }: {
   initialProjects: AdminProjectRow[];
+  initialPagination: PaginationMeta;
   builders: SelectOption[];
   cities: SelectOption[];
   localities: SelectOption[];
@@ -154,11 +158,15 @@ export function AdminProjectsClient({
   const dialog = useDialog();
   const toast = useToast();
   const [projects, setProjects] = useState(initialProjects);
+  const [pagination, setPagination] = useState<PaginationMeta>(initialPagination);
+  const [loadingPage, setLoadingPage] = useState(false);
   const [builders, setBuilders] = useState(initialBuilders);
   const [localities, setLocalities] = useState(initialLocalities);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "PUBLISHED" | "DRAFT" | "ARCHIVED">("ALL");
+  const requestIdRef = useRef(0);
+  const hasMountedRef = useRef(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -168,23 +176,60 @@ export function AdminProjectsClient({
     emptyFormState(initialBuilders, cities, initialLocalities)
   );
 
+  const fetchProjectsPage = useCallback(
+    async (opts: { page: number; limit: number; q: string; status: string }) => {
+      const reqId = ++requestIdRef.current;
+      setLoadingPage(true);
+      try {
+        const params = new URLSearchParams({
+          all: "1",
+          summary: "1",
+          page: String(opts.page),
+          limit: String(opts.limit),
+        });
+        if (opts.q.trim()) params.set("q", opts.q.trim());
+        if (opts.status !== "ALL") params.set("publishStatus", opts.status);
+
+        const res = await fetch(`/api/projects?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (reqId !== requestIdRef.current) return;
+        setProjects(data.projects || []);
+        if (data.pagination) setPagination(data.pagination);
+      } catch {
+        toast.error("Network error", "Could not load projects.");
+      } finally {
+        if (reqId === requestIdRef.current) setLoadingPage(false);
+      }
+    },
+    [toast]
+  );
+
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      void fetchProjectsPage({
+        page: 1,
+        limit: pagination.limit,
+        q: searchQuery,
+        status: statusFilter,
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery]);
+
   const filteredLocalities = useMemo(
     () => localities.filter((l) => !form.cityId || l.cityId === form.cityId),
     [localities, form.cityId]
   );
 
-  const visibleProjects = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return projects.filter((p) => {
-      if (statusFilter !== "ALL" && p.publishStatus !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        p.title.toLowerCase().includes(q) ||
-        p.builder.name.toLowerCase().includes(q) ||
-        p.locality.name.toLowerCase().includes(q)
-      );
-    });
-  }, [projects, searchQuery, statusFilter]);
+  const visibleProjects = projects;
 
   function openCreateModal() {
     setEditingId(null);
@@ -421,8 +466,13 @@ export function AdminProjectsClient({
         setProjects((prev) => prev.map((p) => (p.id === editingId ? savedRow : p)));
         toast.success(`Updated "${savedRow.title}"`);
       } else {
-        setProjects((prev) => [savedRow, ...prev]);
         toast.success(`Created "${savedRow.title}"`);
+        void fetchProjectsPage({
+          page: 1,
+          limit: pagination.limit,
+          q: searchQuery,
+          status: statusFilter,
+        });
       }
 
       setModalOpen(false);
@@ -474,8 +524,13 @@ export function AdminProjectsClient({
       method: "DELETE",
     });
     if (res.ok) {
-      setProjects((prev) => prev.filter((p) => p.id !== project.id));
       toast.success(`Deleted "${project.title}"`);
+      void fetchProjectsPage({
+        page: pagination.page,
+        limit: pagination.limit,
+        q: searchQuery,
+        status: statusFilter,
+      });
     } else {
       toast.error("Unable to delete project", "Something went wrong while deleting this project.");
     }
@@ -490,7 +545,7 @@ export function AdminProjectsClient({
             Project &amp; Inventory CMS
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#141418]">
-            Manage Projects ({projects.length})
+            Manage Projects ({pagination.total})
           </h1>
         </div>
 
@@ -531,7 +586,15 @@ export function AdminProjectsClient({
             <button
               key={st}
               type="button"
-              onClick={() => setStatusFilter(st)}
+              onClick={() => {
+                setStatusFilter(st);
+                void fetchProjectsPage({
+                  page: 1,
+                  limit: pagination.limit,
+                  q: searchQuery,
+                  status: st,
+                });
+              }}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
                 statusFilter === st
                   ? "bg-[#121216] text-white"
@@ -1239,6 +1302,28 @@ export function AdminProjectsClient({
           </tbody>
         </table>
       </div>
+
+      <PaginationControls
+        pagination={pagination}
+        loading={loadingPage}
+        itemLabel="projects"
+        onPageChange={(nextPage) =>
+          void fetchProjectsPage({
+            page: nextPage,
+            limit: pagination.limit,
+            q: searchQuery,
+            status: statusFilter,
+          })
+        }
+        onLimitChange={(nextLimit) =>
+          void fetchProjectsPage({
+            page: 1,
+            limit: nextLimit,
+            q: searchQuery,
+            status: statusFilter,
+          })
+        }
+      />
     </div>
   );
 }

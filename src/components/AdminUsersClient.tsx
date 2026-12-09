@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   UserPlus,
   Trash2,
@@ -28,6 +28,8 @@ import {
 } from "@/lib/user-status";
 import { useDialog } from "./DialogProvider";
 import { useToast } from "./ToastProvider";
+import { PaginationControls } from "./PaginationControls";
+import type { PaginationMeta } from "@/lib/pagination";
 
 const ROLE_BADGE_STYLES: Record<string, string> = {
   SUPER_ADMIN: "bg-[#121216] text-[#E6C994] border-[#C8A46B]/60",
@@ -63,16 +65,26 @@ function StatusIcon({ status }: { status: UserOnboardingStatus }) {
 export function AdminUsersClient({
   currentUserId,
   initialUsers,
+  initialPagination,
+  initialRoleCounts,
 }: {
   currentUserId: string;
   initialUsers: TeamUserRow[];
+  initialPagination: PaginationMeta;
+  initialRoleCounts: Record<string, number>;
 }) {
   const dialog = useDialog();
   const toast = useToast();
   const [users, setUsers] = useState<TeamUserRow[]>(initialUsers);
+  const [pagination, setPagination] = useState<PaginationMeta>(initialPagination);
+  const [roleCounts, setRoleCounts] = useState<Record<string, number>>(initialRoleCounts);
+  const [loadingPage, setLoadingPage] = useState(false);
+
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | UserOnboardingStatus>("ALL");
+  const requestIdRef = useRef(0);
+  const hasMountedRef = useRef(false);
 
   // Invite links returned by create/resend in this session (handy fallback if SMTP is not yet set)
   const [inviteLinks, setInviteLinks] = useState<Record<string, string>>({});
@@ -94,34 +106,61 @@ export function AdminUsersClient({
   const [editRole, setEditRole] = useState("SALES_EXECUTIVE");
   const [editPassword, setEditPassword] = useState("");
 
-  const roleCounts = useMemo(() => {
-    const counts: Record<string, number> = {
-      SUPER_ADMIN: 0,
-      ADMIN: 0,
-      DIGITAL_MARKETING: 0,
-      SALES_EXECUTIVE: 0,
-    };
-    for (const u of users) {
-      counts[u.role] = (counts[u.role] || 0) + 1;
-    }
-    return counts;
-  }, [users]);
+  const fetchUsersPage = useCallback(
+    async (opts: {
+      page: number;
+      limit: number;
+      q: string;
+      role: string;
+      status: "ALL" | UserOnboardingStatus;
+    }) => {
+      const reqId = ++requestIdRef.current;
+      setLoadingPage(true);
+      try {
+        const params = new URLSearchParams({
+          page: String(opts.page),
+          limit: String(opts.limit),
+        });
+        if (opts.q.trim()) params.set("q", opts.q.trim());
+        if (opts.role !== "ALL") params.set("role", opts.role);
+        if (opts.status !== "ALL") params.set("status", opts.status);
 
-  const filtered = useMemo(() => {
-    return users.filter((u) => {
-      if (roleFilter !== "ALL" && u.role !== roleFilter) return false;
-      const onboardingStatus = deriveUserOnboardingStatus(u);
-      if (statusFilter !== "ALL" && onboardingStatus !== statusFilter) return false;
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        const statusLabel = ONBOARDING_STATUS_META[onboardingStatus].label;
-        const hay =
-          `${u.name} ${u.email} ${u.phone || ""} ${formatRoleLabel(u.role)} ${statusLabel}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        const res = await fetch(`/api/users?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (reqId !== requestIdRef.current) return;
+        setUsers(data.users || []);
+        if (data.pagination) setPagination(data.pagination);
+      } catch {
+        toast.error("Network error", "Could not load team users.");
+      } finally {
+        if (reqId === requestIdRef.current) setLoadingPage(false);
       }
-      return true;
-    });
-  }, [users, roleFilter, statusFilter, search]);
+    },
+    [toast]
+  );
+
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      void fetchUsersPage({
+        page: 1,
+        limit: pagination.limit,
+        q: search,
+        role: roleFilter,
+        status: statusFilter,
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
+
+  const filtered = users;
 
   async function handleInviteUser(e: React.FormEvent) {
     e.preventDefault();
@@ -143,7 +182,10 @@ export function AdminUsersClient({
         return;
       }
 
-      setUsers((prev) => [...prev, data.user]);
+      setRoleCounts((prev) => ({
+        ...prev,
+        [data.user.role]: (prev[data.user.role] || 0) + 1,
+      }));
       if (data.inviteUrl) {
         setInviteLinks((prev) => ({ ...prev, [data.user.id]: data.inviteUrl }));
       }
@@ -152,6 +194,13 @@ export function AdminUsersClient({
       setCreateEmail("");
       setCreatePhone("");
       setCreateRole("SALES_EXECUTIVE");
+      void fetchUsersPage({
+        page: 1,
+        limit: pagination.limit,
+        q: search,
+        role: roleFilter,
+        status: statusFilter,
+      });
 
       if (data.emailSent) {
         toast.success(
@@ -294,7 +343,18 @@ export function AdminUsersClient({
       return;
     }
     setUsers((prev) => prev.filter((u) => u.id !== user.id));
+    setRoleCounts((prev) => ({
+      ...prev,
+      [user.role]: Math.max(0, (prev[user.role] || 0) - 1),
+    }));
     toast.success(`Removed ${user.name}`);
+    void fetchUsersPage({
+      page: pagination.page,
+      limit: pagination.limit,
+      q: search,
+      role: roleFilter,
+      status: statusFilter,
+    });
   }
 
   return (
@@ -305,7 +365,7 @@ export function AdminUsersClient({
             Super Admin Access Control
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#141418]">
-            Team &amp; User Management ({users.length})
+            Team &amp; User Management ({pagination.total})
           </h1>
         </div>
 
@@ -325,9 +385,17 @@ export function AdminUsersClient({
           <button
             key={roleOpt.value}
             type="button"
-            onClick={() =>
-              setRoleFilter((prev) => (prev === roleOpt.value ? "ALL" : roleOpt.value))
-            }
+            onClick={() => {
+              const nextRole = roleFilter === roleOpt.value ? "ALL" : roleOpt.value;
+              setRoleFilter(nextRole);
+              void fetchUsersPage({
+                page: 1,
+                limit: pagination.limit,
+                q: search,
+                role: nextRole,
+                status: statusFilter,
+              });
+            }}
             className={`text-left p-4 rounded-2xl border transition shadow-sm ${
               roleFilter === roleOpt.value
                 ? "bg-[#121216] text-white border-[#C8A46B]"
@@ -371,7 +439,17 @@ export function AdminUsersClient({
         </div>
         <select
           value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
+          onChange={(e) => {
+            const nextRole = e.target.value;
+            setRoleFilter(nextRole);
+            void fetchUsersPage({
+              page: 1,
+              limit: pagination.limit,
+              q: search,
+              role: nextRole,
+              status: statusFilter,
+            });
+          }}
           className="px-3 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs font-medium"
         >
           <option value="ALL">All 4 Roles</option>
@@ -383,9 +461,17 @@ export function AdminUsersClient({
         </select>
         <select
           value={statusFilter}
-          onChange={(e) =>
-            setStatusFilter(e.target.value as "ALL" | UserOnboardingStatus)
-          }
+          onChange={(e) => {
+            const nextStatus = e.target.value as "ALL" | UserOnboardingStatus;
+            setStatusFilter(nextStatus);
+            void fetchUsersPage({
+              page: 1,
+              limit: pagination.limit,
+              q: search,
+              role: roleFilter,
+              status: nextStatus,
+            });
+          }}
           className="px-3 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs font-medium"
         >
           <option value="ALL">All Statuses</option>
@@ -555,6 +641,30 @@ export function AdminUsersClient({
           </tbody>
         </table>
       </div>
+
+      <PaginationControls
+        pagination={pagination}
+        loading={loadingPage}
+        itemLabel="team members"
+        onPageChange={(nextPage) =>
+          void fetchUsersPage({
+            page: nextPage,
+            limit: pagination.limit,
+            q: search,
+            role: roleFilter,
+            status: statusFilter,
+          })
+        }
+        onLimitChange={(nextLimit) =>
+          void fetchUsersPage({
+            page: 1,
+            limit: nextLimit,
+            q: search,
+            role: roleFilter,
+            status: statusFilter,
+          })
+        }
+      />
 
       {/* Invite User Modal (No Password) */}
       {showCreateModal && (

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession, canAccessModule } from "@/lib/auth";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 import { normalizePhone } from "@/lib/constants";
 
 export async function POST(req: NextRequest) {
@@ -74,13 +76,43 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await getAdminSession();
   if (!session || !canAccessModule(session.role, "projects")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const { searchParams } = new URL(req.url);
+  const { page, limit, q } = parsePaginationParams(searchParams);
+  const status = searchParams.get("status")?.trim();
+
+  const where: Prisma.OwnerSubmissionWhereInput = {};
+  if (status && status !== "ALL") {
+    where.status = status;
+  }
+  if (q) {
+    where.OR = [
+      { ownerName: { contains: q, mode: "insensitive" } },
+      { ownerPhone: { contains: q, mode: "insensitive" } },
+      { ownerEmail: { contains: q, mode: "insensitive" } },
+      { city: { contains: q, mode: "insensitive" } },
+      { locality: { contains: q, mode: "insensitive" } },
+      { address: { contains: q, mode: "insensitive" } },
+      { propertyType: { contains: q, mode: "insensitive" } },
+      { description: { contains: q, mode: "insensitive" } },
+    ];
+  }
+
+  const total = await prisma.ownerSubmission.count({ where });
+  const pagination = buildPaginationMeta({ page, limit, total });
+  const skip = (pagination.page - 1) * pagination.limit;
+
   const submissions = await prisma.ownerSubmission.findMany({
+    where,
     orderBy: { createdAt: "desc" },
+    skip,
+    take: pagination.limit,
   });
-  return NextResponse.json({ submissions });
+
+  return NextResponse.json({ submissions, pagination });
 }

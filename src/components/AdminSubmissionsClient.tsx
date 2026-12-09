@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
-import { CheckCircle2, XCircle } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { CheckCircle2, Search, XCircle } from "lucide-react";
 import { useToast } from "./ToastProvider";
+import { PaginationControls } from "./PaginationControls";
+import type { PaginationMeta } from "@/lib/pagination";
 
 interface SubmissionRow {
   id: string;
@@ -24,11 +26,65 @@ interface SubmissionRow {
 
 export function AdminSubmissionsClient({
   initialSubmissions,
+  initialPagination,
 }: {
   initialSubmissions: SubmissionRow[];
+  initialPagination: PaginationMeta;
 }) {
   const toast = useToast();
   const [submissions, setSubmissions] = useState(initialSubmissions);
+  const [pagination, setPagination] = useState<PaginationMeta>(initialPagination);
+  const [loadingPage, setLoadingPage] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const requestIdRef = useRef(0);
+  const hasMountedRef = useRef(false);
+
+  const fetchSubmissionsPage = useCallback(
+    async (opts: { page: number; limit: number; q: string; status: string }) => {
+      const reqId = ++requestIdRef.current;
+      setLoadingPage(true);
+      try {
+        const params = new URLSearchParams({
+          page: String(opts.page),
+          limit: String(opts.limit),
+        });
+        if (opts.q.trim()) params.set("q", opts.q.trim());
+        if (opts.status !== "ALL") params.set("status", opts.status);
+
+        const res = await fetch(`/api/owner-submissions?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (reqId !== requestIdRef.current) return;
+        setSubmissions(data.submissions || []);
+        if (data.pagination) setPagination(data.pagination);
+      } catch {
+        toast.error("Network error", "Could not load owner submissions.");
+      } finally {
+        if (reqId === requestIdRef.current) setLoadingPage(false);
+      }
+    },
+    [toast]
+  );
+
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      void fetchSubmissionsPage({
+        page: 1,
+        limit: pagination.limit,
+        q: searchQuery,
+        status: statusFilter,
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery]);
 
   async function handleAction(id: string, status: "APPROVED" | "REJECTED") {
     try {
@@ -61,11 +117,44 @@ export function AdminSubmissionsClient({
           Verification Queue
         </p>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#141418]">
-          Owner Property Submissions ({submissions.length})
+          Owner Property Submissions ({pagination.total})
         </h1>
         <p className="text-xs text-[#5D5850] mt-1">
           Approving an owner submission automatically publishes it as a verified listing on /properties.
         </p>
+      </div>
+
+      {/* Search & Status Filter */}
+      <div className="bg-white border border-[#E6DFD3] rounded-2xl p-4 flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-[#8A8377] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search owner name, phone, locality, city, or property type..."
+            className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs sm:text-sm"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            const nextStatus = e.target.value;
+            setStatusFilter(nextStatus);
+            void fetchSubmissionsPage({
+              page: 1,
+              limit: pagination.limit,
+              q: searchQuery,
+              status: nextStatus,
+            });
+          }}
+          className="px-3 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs font-medium"
+        >
+          <option value="ALL">All Statuses</option>
+          <option value="PENDING_REVIEW">Pending Review</option>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+        </select>
       </div>
 
       {submissions.length === 0 ? (
@@ -138,6 +227,28 @@ export function AdminSubmissionsClient({
           ))}
         </div>
       )}
+
+      <PaginationControls
+        pagination={pagination}
+        loading={loadingPage}
+        itemLabel="submissions"
+        onPageChange={(nextPage) =>
+          void fetchSubmissionsPage({
+            page: nextPage,
+            limit: pagination.limit,
+            q: searchQuery,
+            status: statusFilter,
+          })
+        }
+        onLimitChange={(nextLimit) =>
+          void fetchSubmissionsPage({
+            page: 1,
+            limit: nextLimit,
+            q: searchQuery,
+            status: statusFilter,
+          })
+        }
+      />
     </div>
   );
 }

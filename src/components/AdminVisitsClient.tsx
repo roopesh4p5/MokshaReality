@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
-import { Plus, CalendarClock, Phone } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Plus, CalendarClock, Phone, Search } from "lucide-react";
 import { useToast } from "./ToastProvider";
+import { PaginationControls } from "./PaginationControls";
+import type { PaginationMeta } from "@/lib/pagination";
 
 interface VisitRow {
   id: string;
@@ -19,12 +21,14 @@ interface VisitRow {
 
 export function AdminVisitsClient({
   initialVisits,
+  initialPagination,
   projects,
   salesUsers,
   canAssign,
   currentUserId,
 }: {
   initialVisits: VisitRow[];
+  initialPagination: PaginationMeta;
   projects: { id: string; title: string }[];
   salesUsers: { id: string; name: string }[];
   canAssign: boolean;
@@ -32,6 +36,13 @@ export function AdminVisitsClient({
 }) {
   const toast = useToast();
   const [visits, setVisits] = useState(initialVisits);
+  const [pagination, setPagination] = useState<PaginationMeta>(initialPagination);
+  const [loadingPage, setLoadingPage] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const requestIdRef = useRef(0);
+  const hasMountedRef = useRef(false);
+
   const [projectId, setProjectId] = useState(projects[0]?.id || "");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -40,6 +51,52 @@ export function AdminVisitsClient({
     canAssign ? salesUsers[0]?.id || "" : currentUserId
   );
   const [submitting, setSubmitting] = useState(false);
+
+  const fetchVisitsPage = useCallback(
+    async (opts: { page: number; limit: number; q: string; status: string }) => {
+      const reqId = ++requestIdRef.current;
+      setLoadingPage(true);
+      try {
+        const params = new URLSearchParams({
+          page: String(opts.page),
+          limit: String(opts.limit),
+        });
+        if (opts.q.trim()) params.set("q", opts.q.trim());
+        if (opts.status !== "ALL") params.set("status", opts.status);
+
+        const res = await fetch(`/api/visits?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (reqId !== requestIdRef.current) return;
+        setVisits(data.visits || []);
+        if (data.pagination) setPagination(data.pagination);
+      } catch {
+        toast.error("Network error", "Could not load site visits.");
+      } finally {
+        if (reqId === requestIdRef.current) setLoadingPage(false);
+      }
+    },
+    [toast]
+  );
+
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    const timer = setTimeout(() => {
+      void fetchVisitsPage({
+        page: 1,
+        limit: pagination.limit,
+        q: searchQuery,
+        status: statusFilter,
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery]);
 
   async function handleCreateVisit(e: React.FormEvent) {
     e.preventDefault();
@@ -63,22 +120,16 @@ export function AdminVisitsClient({
         toast.error("Could not schedule visit", data.error || "Please verify the inputs.");
         return;
       }
-      if (data.visit) {
-        setVisits((prev) => [
-          {
-            ...data.visit,
-            scheduledAt:
-              typeof data.visit.scheduledAt === "string"
-                ? data.visit.scheduledAt
-                : new Date(data.visit.scheduledAt).toISOString(),
-          },
-          ...prev,
-        ]);
-      }
       setCustomerName("");
       setCustomerPhone("");
       setScheduledAt("");
       toast.success(`Scheduled site visit for ${customerName}`);
+      void fetchVisitsPage({
+        page: 1,
+        limit: pagination.limit,
+        q: searchQuery,
+        status: statusFilter,
+      });
     } catch {
       toast.error("Network error", "Could not schedule site visit.");
     } finally {
@@ -128,7 +179,7 @@ export function AdminVisitsClient({
           {canAssign ? "Field Operations" : "My Assigned Site Visits"}
         </p>
         <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#141418]">
-          Site Visit Scheduling ({visits.length})
+          Site Visit Scheduling ({pagination.total})
         </h1>
       </div>
 
@@ -204,6 +255,40 @@ export function AdminVisitsClient({
           </button>
         </div>
       </form>
+
+      {/* Search & Status Filter */}
+      <div className="bg-white border border-[#E6DFD3] rounded-2xl p-4 flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 text-[#8A8377] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search client name, phone, project, or assignee..."
+            className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs sm:text-sm"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            const nextStatus = e.target.value;
+            setStatusFilter(nextStatus);
+            void fetchVisitsPage({
+              page: 1,
+              limit: pagination.limit,
+              q: searchQuery,
+              status: nextStatus,
+            });
+          }}
+          className="px-3 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs font-medium"
+        >
+          <option value="ALL">All Statuses</option>
+          <option value="SCHEDULED">Scheduled</option>
+          <option value="COMPLETED">Completed</option>
+          <option value="RESCHEDULED">Rescheduled</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </div>
 
       {/* Visits Cards */}
       {visits.length === 0 ? (
@@ -307,6 +392,28 @@ export function AdminVisitsClient({
           ))}
         </div>
       )}
+
+      <PaginationControls
+        pagination={pagination}
+        loading={loadingPage}
+        itemLabel="visits"
+        onPageChange={(nextPage) =>
+          void fetchVisitsPage({
+            page: nextPage,
+            limit: pagination.limit,
+            q: searchQuery,
+            status: statusFilter,
+          })
+        }
+        onLimitChange={(nextLimit) =>
+          void fetchVisitsPage({
+            page: 1,
+            limit: nextLimit,
+            q: searchQuery,
+            status: statusFilter,
+          })
+        }
+      />
     </div>
   );
 }

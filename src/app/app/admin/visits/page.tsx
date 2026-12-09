@@ -9,6 +9,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminVisitsClient } from "@/components/AdminVisitsClient";
+import { buildPaginationMeta, DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -29,11 +30,13 @@ export default async function AdminVisitsPage() {
       }
     : {};
 
-  const [visits, projects, salesUsers] = await Promise.all([
+  const [totalVisits, visits, projects, salesUsers] = await Promise.all([
+    prisma.siteVisit.count({ where: visitWhere }),
     prisma.siteVisit.findMany({
       where: visitWhere,
       include: { assignedTo: { select: { id: true, name: true } } },
       orderBy: { scheduledAt: "asc" },
+      take: DEFAULT_PAGE_SIZE,
     }),
     prisma.project.findMany({
       where: { publishStatus: "PUBLISHED" },
@@ -52,6 +55,12 @@ export default async function AdminVisitsPage() {
       : Promise.resolve([{ id: session.userId, name: session.name }]),
   ]);
 
+  const initialPagination = buildPaginationMeta({
+    page: 1,
+    limit: DEFAULT_PAGE_SIZE,
+    total: totalVisits,
+  });
+
   return (
     <AdminShell session={session}>
       <div className="max-w-7xl mx-auto">
@@ -60,6 +69,7 @@ export default async function AdminVisitsPage() {
             ...v,
             scheduledAt: v.scheduledAt.toISOString(),
           }))}
+          initialPagination={initialPagination}
           projects={projects}
           salesUsers={salesUsers}
           canAssign={canAssign}

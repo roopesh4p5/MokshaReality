@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { normalizePhone, buildProjectWhatsAppUrl, buildWhatsAppUrl } from "@/lib/constants";
 import {
@@ -8,6 +9,11 @@ import {
   getAdminSession,
   isSalesExecutiveRole,
 } from "@/lib/auth";
+import {
+  buildPaginationMeta,
+  getFollowUpDueCutoff,
+  parsePaginationParams,
+} from "@/lib/pagination";
 
 export async function POST(req: NextRequest) {
   try {
@@ -179,36 +185,66 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  const status = searchParams.get("status");
-  const city = searchParams.get("city");
-  const locality = searchParams.get("locality");
-  const temperature = searchParams.get("temperature");
-  const source = searchParams.get("source");
+  const { page, limit, q } = parsePaginationParams(searchParams);
+  const status = searchParams.get("status")?.trim();
+  const city = searchParams.get("city")?.trim();
+  const locality = searchParams.get("locality")?.trim();
+  const temperature = searchParams.get("temperature")?.trim();
+  const source = searchParams.get("source")?.trim();
+  const assignedToId = searchParams.get("assignedToId")?.trim();
+  const dueOnly = searchParams.get("dueOnly") === "1";
+  const includeCounts = searchParams.get("includeCounts") === "1";
   const format = searchParams.get("format");
 
-  const where: Record<string, unknown> = {};
+  const baseScope: Prisma.LeadWhereInput = isSalesExecutiveRole(session.role)
+    ? { assignedToId: session.userId }
+    : {};
+
+  const where: Prisma.LeadWhereInput = { ...baseScope };
   if (status && status !== "ALL") where.status = status;
   if (city && city !== "ALL") where.city = city;
   if (locality && locality !== "ALL") where.preferredLocality = locality;
   if (temperature && temperature !== "ALL") where.leadTemperature = temperature;
   if (source && source !== "ALL") where.source = source;
 
-  // Sales Executives / Telecallers can ONLY view leads assigned to them.
-  if (isSalesExecutiveRole(session.role)) {
-    where.assignedToId = session.userId;
+  if (!isSalesExecutiveRole(session.role) && assignedToId && assignedToId !== "ALL") {
+    where.assignedToId = assignedToId === "UNASSIGNED" ? null : assignedToId;
   }
 
-  const leads = await prisma.lead.findMany({
-    where,
-    include: {
-      assignedTo: { select: { id: true, name: true, email: true, role: true } },
-      addedBy: { select: { id: true, name: true, role: true } },
-      activities: { orderBy: { createdAt: "desc" }, take: 10 },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  if (dueOnly) {
+    where.nextFollowUp = { lte: getFollowUpDueCutoff(3) };
+    if (!status || status === "ALL") {
+      where.status = { notIn: ["CONVERTED", "LOST_ON_HOLD"] };
+    }
+  }
+
+  if (q) {
+    where.OR = [
+      { leadCode: { contains: q, mode: "insensitive" } },
+      { name: { contains: q, mode: "insensitive" } },
+      { phone: { contains: q, mode: "insensitive" } },
+      { normalizedPhone: { contains: q, mode: "insensitive" } },
+      { email: { contains: q, mode: "insensitive" } },
+      { city: { contains: q, mode: "insensitive" } },
+      { preferredLocality: { contains: q, mode: "insensitive" } },
+      { interestedProjectName: { contains: q, mode: "insensitive" } },
+      { notes: { contains: q, mode: "insensitive" } },
+    ];
+  }
+
+  const leadInclude = {
+    assignedTo: { select: { id: true, name: true, email: true, role: true } },
+    addedBy: { select: { id: true, name: true, role: true } },
+    activities: { orderBy: { createdAt: "desc" as const }, take: 10 },
+  };
 
   if (format === "csv") {
+    const leads = await prisma.lead.findMany({
+      where,
+      include: leadInclude,
+      orderBy: { createdAt: "desc" },
+    });
+
     const header = [
       "Lead Code",
       "Name",
@@ -265,5 +301,47 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  return NextResponse.json({ leads });
+  const total = await prisma.lead.count({ where });
+  const pagination = buildPaginationMeta({ page, limit, total });
+  const skip = (pagination.page - 1) * pagination.limit;
+
+  const dueCutoff = getFollowUpDueCutoff(3);
+  const [leads, counts] = await Promise.all([
+    prisma.lead.findMany({
+      where,
+      include: leadInclude,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: pagination.limit,
+    }),
+    includeCounts
+      ? Promise.all([
+          prisma.lead.count({ where: baseScope }),
+          prisma.lead.count({ where: { ...baseScope, leadTemperature: "HOT" } }),
+          prisma.lead.count({ where: { ...baseScope, leadTemperature: "WARM" } }),
+          prisma.lead.count({ where: { ...baseScope, leadTemperature: "COLD" } }),
+          prisma.lead.count({
+            where: {
+              ...baseScope,
+              nextFollowUp: { lte: dueCutoff },
+              status: { notIn: ["CONVERTED", "LOST_ON_HOLD"] },
+            },
+          }),
+          prisma.lead.count({ where: { ...baseScope, assignedToId: null } }),
+        ]).then(([all, hot, warm, cold, due, unassigned]) => ({
+          all,
+          hot,
+          warm,
+          cold,
+          due,
+          unassigned,
+        }))
+      : Promise.resolve(undefined),
+  ]);
+
+  return NextResponse.json({
+    leads,
+    pagination,
+    ...(counts ? { counts } : {}),
+  });
 }

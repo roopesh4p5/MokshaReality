@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   canAccessModule,
@@ -6,6 +7,7 @@ import {
   getAdminSession,
   isSalesExecutiveRole,
 } from "@/lib/auth";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 
 export async function POST(req: NextRequest) {
   try {
@@ -125,20 +127,50 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await getAdminSession();
   if (!session || !canAccessModule(session.role, "visits")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const where = isSalesExecutiveRole(session.role)
-    ? {
-        OR: [
-          { assignedToId: session.userId },
-          { lead: { assignedToId: session.userId } },
-        ],
-      }
-    : {};
+  const { searchParams } = new URL(req.url);
+  const { page, limit, q } = parsePaginationParams(searchParams);
+  const status = searchParams.get("status")?.trim();
+
+  const andFilters: Prisma.SiteVisitWhereInput[] = [];
+
+  if (isSalesExecutiveRole(session.role)) {
+    andFilters.push({
+      OR: [
+        { assignedToId: session.userId },
+        { lead: { assignedToId: session.userId } },
+      ],
+    });
+  }
+
+  if (status && status !== "ALL") {
+    andFilters.push({ status });
+  }
+
+  if (q) {
+    andFilters.push({
+      OR: [
+        { customerName: { contains: q, mode: "insensitive" } },
+        { customerPhone: { contains: q, mode: "insensitive" } },
+        { projectName: { contains: q, mode: "insensitive" } },
+        { feedback: { contains: q, mode: "insensitive" } },
+        { nextStep: { contains: q, mode: "insensitive" } },
+        { assignedTo: { name: { contains: q, mode: "insensitive" } } },
+      ],
+    });
+  }
+
+  const where: Prisma.SiteVisitWhereInput =
+    andFilters.length > 0 ? { AND: andFilters } : {};
+
+  const total = await prisma.siteVisit.count({ where });
+  const pagination = buildPaginationMeta({ page, limit, total });
+  const skip = (pagination.page - 1) * pagination.limit;
 
   const visits = await prisma.siteVisit.findMany({
     where,
@@ -147,7 +179,9 @@ export async function GET() {
       project: { select: { id: true, title: true, slug: true } },
     },
     orderBy: { scheduledAt: "asc" },
+    skip,
+    take: pagination.limit,
   });
 
-  return NextResponse.json({ visits });
+  return NextResponse.json({ visits, pagination });
 }

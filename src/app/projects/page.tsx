@@ -1,11 +1,14 @@
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { buildPageMetadata } from "@/lib/seo";
+import { buildPaginationMeta, parsePaginationParams } from "@/lib/pagination";
 import { ProjectCard } from "@/components/ProjectCard";
 import { ProjectFiltersBar } from "@/components/ProjectFiltersBar";
 import { BengaluruMapLibre } from "@/components/BengaluruMapLibre";
 import { EnquiryForm } from "@/components/EnquiryForm";
+import { UrlPaginationControls } from "@/components/UrlPaginationControls";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +26,7 @@ export default async function ProjectsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const q = sp.q?.trim();
+  const { page, limit, q } = parsePaginationParams(sp);
   const citySlug = sp.city;
   const localitySlug = sp.locality;
   const category = sp.category;
@@ -34,31 +37,35 @@ export default async function ProjectsPage({
   const sort = sp.sort || "featured";
   const view = sp.view || "list";
 
-  const where: Record<string, unknown> = { publishStatus: "PUBLISHED" };
+  const where: Prisma.ProjectWhereInput = { publishStatus: "PUBLISHED" };
   if (citySlug) where.city = { slug: citySlug };
   if (localitySlug) where.locality = { slug: localitySlug };
   if (category) where.category = category;
   if (status) where.status = status;
   if (rera === "VERIFIED") where.reraStatus = "VERIFIED";
   if (maxPrice) where.priceMinLakhs = { lte: maxPrice };
-  if (bhk) where.bhkTags = { contains: bhk };
+  if (bhk) where.bhkTags = { contains: bhk, mode: "insensitive" };
   if (q) {
     where.OR = [
-      { title: { contains: q } },
-      { description: { contains: q } },
-      { address: { contains: q } },
-      { builder: { name: { contains: q } } },
-      { locality: { name: { contains: q } } },
+      { title: { contains: q, mode: "insensitive" } },
+      { description: { contains: q, mode: "insensitive" } },
+      { address: { contains: q, mode: "insensitive" } },
+      { builder: { name: { contains: q, mode: "insensitive" } } },
+      { locality: { name: { contains: q, mode: "insensitive" } } },
     ];
   }
 
-  let orderBy: Record<string, unknown>[] = [
+  let orderBy: Prisma.ProjectOrderByWithRelationInput[] = [
     { isFeatured: "desc" },
     { homepageOrder: "asc" },
   ];
   if (sort === "price_asc") orderBy = [{ priceMinLakhs: "asc" }];
   if (sort === "price_desc") orderBy = [{ priceMinLakhs: "desc" }];
   if (sort === "newest") orderBy = [{ createdAt: "desc" }];
+
+  const totalProjects = await prisma.project.count({ where });
+  const pagination = buildPaginationMeta({ page, limit, total: totalProjects });
+  const skip = (pagination.page - 1) * pagination.limit;
 
   const [projects, localities] = await Promise.all([
     prisma.project.findMany({
@@ -69,6 +76,8 @@ export default async function ProjectsPage({
         locality: { select: { name: true, slug: true } },
       },
       orderBy,
+      skip: view === "map" ? 0 : skip,
+      take: view === "map" ? 200 : pagination.limit,
     }),
     prisma.locality.findMany({
       include: { city: { select: { slug: true, name: true } } },
@@ -102,8 +111,9 @@ export default async function ProjectsPage({
 
       <div className="flex items-center justify-between text-xs text-[#6E685F]">
         <span>
-          Showing <strong className="text-[#141418]">{projects.length}</strong> curated project
-          {projects.length === 1 ? "" : "s"}
+          Showing <strong className="text-[#141418]">{projects.length}</strong> of{" "}
+          <strong className="text-[#141418]">{totalProjects}</strong> curated project
+          {totalProjects === 1 ? "" : "s"}
         </span>
         <span>All indicative prices &amp; pending RERA projects are explicitly marked</span>
       </div>
@@ -111,10 +121,19 @@ export default async function ProjectsPage({
       {view === "map" ? (
         <BengaluruMapLibre projects={projects} />
       ) : projects.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {projects.map((p) => (
-            <ProjectCard key={p.id} project={p} />
-          ))}
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {projects.map((p) => (
+              <ProjectCard key={p.id} project={p} />
+            ))}
+          </div>
+          <Suspense fallback={null}>
+            <UrlPaginationControls
+              pagination={pagination}
+              basePath="/projects"
+              itemLabel="projects"
+            />
+          </Suspense>
         </div>
       ) : (
         <div className="bg-white border border-[#E6DFD3] rounded-2xl p-10 text-center space-y-4">

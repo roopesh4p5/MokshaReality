@@ -10,6 +10,11 @@ import {
 import { prisma } from "@/lib/prisma";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminLeadsClient } from "@/components/AdminLeadsClient";
+import {
+  buildPaginationMeta,
+  DEFAULT_PAGE_SIZE,
+  getFollowUpDueCutoff,
+} from "@/lib/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -24,16 +29,41 @@ export default async function AdminLeadsPage() {
   const canScheduleVisit = canAccessModule(session.role, "visits");
 
   const where = isSalesExec ? { assignedToId: session.userId } : {};
+  const dueCutoff = getFollowUpDueCutoff(3);
 
-  const [leads, salesUsers, projects, localities] = await Promise.all([
+  const [
+    totalLeads,
+    hotCount,
+    warmCount,
+    coldCount,
+    dueCount,
+    unassignedCount,
+    leads,
+    salesUsers,
+    projects,
+    localities,
+  ] = await Promise.all([
+    prisma.lead.count({ where }),
+    prisma.lead.count({ where: { ...where, leadTemperature: "HOT" } }),
+    prisma.lead.count({ where: { ...where, leadTemperature: "WARM" } }),
+    prisma.lead.count({ where: { ...where, leadTemperature: "COLD" } }),
+    prisma.lead.count({
+      where: {
+        ...where,
+        nextFollowUp: { lte: dueCutoff },
+        status: { notIn: ["CONVERTED", "LOST_ON_HOLD"] },
+      },
+    }),
+    prisma.lead.count({ where: { ...where, assignedToId: null } }),
     prisma.lead.findMany({
       where,
       include: {
         assignedTo: { select: { id: true, name: true, role: true } },
         addedBy: { select: { id: true, name: true, role: true } },
-        activities: { orderBy: { createdAt: "desc" } },
+        activities: { orderBy: { createdAt: "desc" }, take: 10 },
       },
       orderBy: { createdAt: "desc" },
+      take: DEFAULT_PAGE_SIZE,
     }),
     prisma.user.findMany({
       where: {
@@ -54,6 +84,12 @@ export default async function AdminLeadsPage() {
     }),
   ]);
 
+  const initialPagination = buildPaginationMeta({
+    page: 1,
+    limit: DEFAULT_PAGE_SIZE,
+    total: totalLeads,
+  });
+
   const serializedLeads = leads.map((l) => ({
     ...l,
     createdAt: l.createdAt.toISOString(),
@@ -70,6 +106,15 @@ export default async function AdminLeadsPage() {
       <div className="max-w-7xl mx-auto">
         <AdminLeadsClient
           initialLeads={serializedLeads}
+          initialPagination={initialPagination}
+          initialCounts={{
+            all: totalLeads,
+            hot: hotCount,
+            warm: warmCount,
+            cold: coldCount,
+            due: dueCount,
+            unassigned: unassignedCount,
+          }}
           salesUsers={salesUsers}
           projects={projects.map((p) => ({
             id: p.id,
