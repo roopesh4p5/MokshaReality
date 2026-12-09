@@ -11,11 +11,11 @@ import {
   RotateCcw,
   Send,
   ShieldCheck,
-  Sparkles,
   X,
 } from "lucide-react";
 import { buildWhatsAppUrl, PROJECT_STATUS_META } from "@/lib/constants";
 import type { AssistantProjectCard } from "@/lib/project-assistant";
+import { AiMorphSphere } from "./AiMorphSphere";
 
 interface UiChatMessage {
   id: string;
@@ -91,10 +91,12 @@ export function AskNeelimaChat() {
   const msgCounterRef = useRef(0);
 
   useEffect(() => {
-    if (open) {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (!open) return;
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const focusTimer = setTimeout(() => {
       inputRef.current?.focus();
-    }
+    }, 180);
+    return () => clearTimeout(focusTimer);
   }, [open, messages, sending]);
 
   useEffect(() => {
@@ -181,19 +183,21 @@ export function AskNeelimaChat() {
 
   return (
     <>
-      {/* Chat Drawer */}
-      {open && (
-        <section
-          aria-label="Ask Neelima AI Property Concierge"
-          className="fixed bottom-20 right-4 sm:right-5 z-50 w-[calc(100vw-2rem)] sm:w-[410px] h-[560px] max-h-[78vh] bg-[#FAF8F5] border border-[#DFD5C5] rounded-3xl shadow-2xl flex flex-col overflow-hidden"
-        >
-          {/* Header */}
-          <div className="bg-[#121216] text-[#FAF8F5] px-4 py-3.5 border-b border-[#C8A46B]/40 flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-[#1F1F26] border border-[#C8A46B]/60 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4 text-[#C8A46B]" />
-              </div>
-              <div className="min-w-0">
+      {/* Chat Drawer (expands smoothly from bottom-right orb position) */}
+      <section
+        aria-label="Ask Neelima AI Property Concierge"
+        aria-hidden={!open}
+        className={`fixed bottom-5 right-4 sm:right-5 z-50 w-[calc(100vw-2rem)] sm:w-[410px] h-[560px] max-h-[84vh] bg-[#FAF8F5] border border-[#DFD5C5] rounded-3xl shadow-2xl flex flex-col overflow-hidden origin-bottom-right transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          open
+            ? "opacity-100 scale-100 translate-y-0 pointer-events-auto"
+            : "opacity-0 scale-[0.22] translate-y-4 pointer-events-none"
+        }`}
+      >
+        {/* Header */}
+        <div className="bg-[#121216] text-[#FAF8F5] pl-2.5 pr-3.5 py-2 border-b border-[#C8A46B]/40 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {open && <AiMorphSphere size={54} tight />}
+            <div className="min-w-0">
                 <h2 className="font-display text-lg font-semibold leading-tight text-white truncate">
                   Ask Neelima
                 </h2>
@@ -358,7 +362,7 @@ export function AskNeelimaChat() {
               <div className="flex items-start">
                 <div className="rounded-2xl rounded-bl-sm bg-white border border-[#E6DFD3] px-3.5 py-2.5 text-xs text-[#5D5850] inline-flex items-center gap-2 shadow-sm">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C8A46B]" />
-                  Checking curated Bengaluru projects...
+                  Thinking...
                 </div>
               </div>
             )}
@@ -392,25 +396,22 @@ export function AskNeelimaChat() {
               <Send className="w-4 h-4" />
             </button>
           </form>
-        </section>
-      )}
+      </section>
 
-      {/* Floating Ask Neelima Trigger Button */}
+      {/* Floating Orb Trigger Button (only visible when chat is closed) */}
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-label={open ? "Close Ask Neelima assistant" : "Open Ask Neelima AI assistant"}
+        onClick={() => setOpen(true)}
+        aria-label="Open AI Property Assistant"
         aria-expanded={open}
-        className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#121216] text-[#FAF8F5] shadow-xl border border-[#C8A46B]/70 hover:bg-[#23232B] transition group"
+        tabIndex={open ? -1 : 0}
+        className={`fixed bottom-5 right-5 z-50 inline-flex items-center justify-center p-0 m-0 border-0 bg-transparent shadow-none focus:outline-none transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          open
+            ? "opacity-0 scale-50 pointer-events-none"
+            : "opacity-100 scale-100 hover:scale-105 pointer-events-auto"
+        }`}
       >
-        {open ? (
-          <X className="w-5 h-5 text-[#C8A46B]" />
-        ) : (
-          <Sparkles className="w-5 h-5 text-[#C8A46B] group-hover:scale-110 transition" />
-        )}
-        <span className="hidden sm:inline text-xs font-semibold tracking-wide">
-          {open ? "Close" : "Ask Neelima"}
-        </span>
+        {!open && <AiMorphSphere size={120} />}
       </button>
     </>
   );
