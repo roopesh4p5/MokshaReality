@@ -1,17 +1,14 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { prisma } from "./prisma";
+import { type UserRole } from "./roles";
+
+export * from "./roles";
 
 const COOKIE_NAME = "moksha_session";
 const MFA_COOKIE_NAME = "moksha_mfa_challenge";
 const SECRET =
   process.env.AUTH_SECRET || "moksha-realty-2026-neelima-gupta-secure-session-key";
-
-export type UserRole =
-  | "SUPER_ADMIN"
-  | "ADMIN"
-  | "SALES_MANAGER"
-  | "SALES_EXECUTIVE"
-  | "CONTENT_MANAGER";
 
 export interface SessionPayload {
   userId: string;
@@ -59,7 +56,24 @@ export function verifySessionToken(token: string | undefined): SessionPayload | 
 export async function getAdminSession(): Promise<SessionPayload | null> {
   const store = await cookies();
   const token = store.get(COOKIE_NAME)?.value;
-  return verifySessionToken(token);
+  const payload = verifySessionToken(token);
+  if (!payload) return null;
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { id: true, name: true, email: true, role: true, active: true },
+    });
+    if (!user || !user.active) return null;
+    return {
+      ...payload,
+      name: user.name,
+      email: user.email,
+      role: user.role as UserRole,
+    };
+  } catch {
+    return payload;
+  }
 }
 
 export interface MfaChallengePayload {
@@ -113,20 +127,3 @@ export async function getMfaChallengeSession(): Promise<MfaChallengePayload | nu
 
 export const SESSION_COOKIE_NAME = COOKIE_NAME;
 export const MFA_CHALLENGE_COOKIE_NAME = MFA_COOKIE_NAME;
-
-export function canManageTeamSecurity(role: UserRole): boolean {
-  return role === "SUPER_ADMIN" || role === "ADMIN";
-}
-
-export function canAccessModule(
-  role: UserRole,
-  module: "projects" | "leads" | "users" | "visits" | "security"
-): boolean {
-  if (module === "security") return true;
-  if (role === "SUPER_ADMIN") return true;
-  if (role === "ADMIN") return module !== "users";
-  if (role === "SALES_MANAGER") return module === "leads" || module === "visits";
-  if (role === "SALES_EXECUTIVE") return module === "leads" || module === "visits";
-  if (role === "CONTENT_MANAGER") return module === "projects";
-  return false;
-}

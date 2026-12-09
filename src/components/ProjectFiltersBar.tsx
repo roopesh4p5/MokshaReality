@@ -4,7 +4,7 @@ import React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BookmarkPlus, LayoutGrid, Map as MapIcon, RotateCcw } from "lucide-react";
 import { useUserPreferences } from "./UserPreferencesProvider";
-import { useDialog } from "./DialogProvider";
+import { useToast } from "./ToastProvider";
 
 interface FilterOption {
   name: string;
@@ -22,7 +22,7 @@ export function ProjectFiltersBar({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { saveSearch } = useUserPreferences();
-  const dialog = useDialog();
+  const toast = useToast();
 
   const locality = searchParams.get("locality") || "";
   const category = searchParams.get("category") || "";
@@ -44,7 +44,7 @@ export function ProjectFiltersBar({
     router.push(`${basePath}?${next.toString()}`);
   }
 
-  async function handleSaveSearch() {
+  function handleSaveSearch() {
     const labelParts = [
       "Bengaluru",
       locality || "",
@@ -52,12 +52,7 @@ export function ProjectFiltersBar({
       status ? status.replace("_", " ") : "",
     ].filter(Boolean);
     saveSearch(labelParts.join(" · "), `${basePath}?${searchParams.toString()}`);
-    await dialog.alert({
-      title: "Search Saved",
-      message: "Your current filter selection has been saved.",
-      note: "View your saved searches anytime under Saved / Wishlist.",
-      tone: "success",
-    });
+    toast.success("Search saved", "View it anytime under Saved / Wishlist.");
   }
 
   return (

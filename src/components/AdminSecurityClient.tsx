@@ -11,9 +11,9 @@ import {
   Download,
   Users,
   RotateCcw,
-  AlertTriangle,
 } from "lucide-react";
 import { useDialog } from "./DialogProvider";
+import { useToast } from "./ToastProvider";
 
 export interface TeamUserSecurityRow {
   id: string;
@@ -36,6 +36,7 @@ export function AdminSecurityClient({
   initialTeamUsers: TeamUserSecurityRow[];
 }) {
   const dialog = useDialog();
+  const toast = useToast();
   const [me, setMe] = useState(currentUser);
   const [teamUsers, setTeamUsers] = useState(initialTeamUsers);
 
@@ -52,13 +53,9 @@ export function AdminSecurityClient({
   const [copiedCodes, setCopiedCodes] = useState(false);
 
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   async function handleStartRotate(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    setMessage(null);
     setBusy(true);
     try {
       const res = await fetch("/api/auth/totp/manage", {
@@ -71,15 +68,16 @@ export function AdminSecurityClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Unable to start authenticator setup.");
+        toast.error("Setup failed", data.error || "Unable to start authenticator setup.");
         return;
       }
       setQrDataUrl(data.qrDataUrl || "");
       setManualSecret(data.manualSecret || "");
       setVerifyCode("");
       setRotatePassword("");
+      toast.info("Scan the QR code with your authenticator app");
     } catch {
-      setError("Network error while generating QR code.");
+      toast.error("Network error", "Unable to generate QR code.");
     } finally {
       setBusy(false);
     }
@@ -87,8 +85,6 @@ export function AdminSecurityClient({
 
   async function handleConfirmRotate(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    setMessage(null);
     setBusy(true);
     try {
       const res = await fetch("/api/auth/totp/confirm-setup", {
@@ -98,7 +94,7 @@ export function AdminSecurityClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Invalid authenticator code.");
+        toast.error("Verification failed", data.error || "Invalid authenticator code.");
         return;
       }
 
@@ -125,9 +121,12 @@ export function AdminSecurityClient({
             : u
         )
       );
-      setMessage("Authenticator app updated and verified! Save your new recovery codes below.");
+      toast.success(
+        "Authenticator updated and verified",
+        "Save your new recovery codes shown on this page."
+      );
     } catch {
-      setError("Network error while verifying code.");
+      toast.error("Network error", "Unable to verify code.");
     } finally {
       setBusy(false);
     }
@@ -135,8 +134,6 @@ export function AdminSecurityClient({
 
   async function handleRegenerateCodes(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    setMessage(null);
     setBusy(true);
     try {
       const res = await fetch("/api/auth/totp/manage", {
@@ -149,7 +146,7 @@ export function AdminSecurityClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Unable to regenerate recovery codes.");
+        toast.error("Failed", data.error || "Unable to regenerate recovery codes.");
         return;
       }
       setRegenCode("");
@@ -165,9 +162,9 @@ export function AdminSecurityClient({
             : u
         )
       );
-      setMessage("Generated 8 fresh recovery backup codes.");
+      toast.success("Generated 8 fresh recovery backup codes");
     } catch {
-      setError("Network error while regenerating recovery codes.");
+      toast.error("Network error", "Unable to regenerate recovery codes.");
     } finally {
       setBusy(false);
     }
@@ -184,8 +181,6 @@ export function AdminSecurityClient({
     });
     if (!confirmed) return;
 
-    setError(null);
-    setMessage(null);
     setBusy(true);
     try {
       const res = await fetch(`/api/auth/totp/users/${user.id}/reset`, {
@@ -193,7 +188,7 @@ export function AdminSecurityClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Unable to reset user 2FA.");
+        toast.error("Reset failed", data.error || "Unable to reset user 2FA.");
         return;
       }
 
@@ -212,9 +207,12 @@ export function AdminSecurityClient({
           remainingRecoveryCodesCount: 0,
         }));
       }
-      setMessage(`Reset Authenticator 2FA for ${user.email}. They will re-enroll at next sign in.`);
+      toast.success(
+        `Reset Authenticator 2FA for ${user.email}`,
+        "They will re-enroll at next sign in."
+      );
     } catch {
-      setError("Network error while resetting user 2FA.");
+      toast.error("Network error", "Unable to reset user 2FA.");
     } finally {
       setBusy(false);
     }
@@ -250,20 +248,6 @@ export function AdminSecurityClient({
           Every Moksha Realty team account uses Time-based One-Time Passwords (TOTP) with Google Authenticator, Apple Passwords, or 1Password.
         </p>
       </div>
-
-      {error && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs sm:text-sm flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {message && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs sm:text-sm flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-700" />
-          <span>{message}</span>
-        </div>
-      )}
 
       {/* Newly Generated Recovery Codes */}
       {newRecoveryCodes.length > 0 && (
@@ -431,9 +415,9 @@ export function AdminSecurityClient({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="px-5 py-2.5 rounded-full bg-[#121216] text-white text-xs font-semibold"
+                  className="px-5 py-2.5 rounded-full bg-[#121216] text-white text-xs font-semibold whitespace-nowrap"
                 >
-                  Confirm &amp; Save Authenticator
+                  Save 2FA
                 </button>
                 <button
                   type="button"

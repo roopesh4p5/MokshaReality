@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { safeJsonParse } from "@/lib/constants";
 import { useDialog } from "./DialogProvider";
+import { useToast } from "./ToastProvider";
 import { ImageUploadManager } from "./ImageUploadManager";
 import { ComboboxEntityOption, SmartEntityCombobox } from "./SmartEntityCombobox";
 
@@ -151,6 +152,7 @@ export function AdminProjectsClient({
   localities: SelectOption[];
 }) {
   const dialog = useDialog();
+  const toast = useToast();
   const [projects, setProjects] = useState(initialProjects);
   const [builders, setBuilders] = useState(initialBuilders);
   const [localities, setLocalities] = useState(initialLocalities);
@@ -199,11 +201,7 @@ export function AdminProjectsClient({
       const res = await fetch(`/api/projects/${projectId}`);
       if (!res.ok) {
         setModalOpen(false);
-        await dialog.alert({
-          title: "Unable to Load Project",
-          message: "Could not fetch full project details for editing.",
-          tone: "danger",
-        });
+        toast.error("Unable to load project", "Could not fetch full project details.");
         return;
       }
       const { project } = await res.json();
@@ -249,11 +247,7 @@ export function AdminProjectsClient({
       });
     } catch {
       setModalOpen(false);
-      await dialog.alert({
-        title: "Network Error",
-        message: "Failed to load project details.",
-        tone: "danger",
-      });
+      toast.error("Network error", "Failed to load project details.");
     } finally {
       setLoadingProject(false);
     }
@@ -267,17 +261,14 @@ export function AdminProjectsClient({
     });
     const data = await res.json();
     if (!res.ok) {
-      await dialog.alert({
-        title: "Could Not Add Builder",
-        message: data.error || "Unable to create builder.",
-        tone: "danger",
-      });
+      toast.error("Could not add builder", data.error || "Unable to create builder.");
       return null;
     }
     const b: SelectOption = data.builder;
     setBuilders((prev) =>
       prev.some((x) => x.id === b.id) ? prev : [...prev, b].sort((a, z) => a.name.localeCompare(z.name))
     );
+    toast.success(`Added builder "${b.name}"`);
     return b;
   }
 
@@ -290,17 +281,14 @@ export function AdminProjectsClient({
     });
     const data = await res.json();
     if (!res.ok) {
-      await dialog.alert({
-        title: "Could Not Add Locality",
-        message: data.error || "Unable to create locality.",
-        tone: "danger",
-      });
+      toast.error("Could not add locality", data.error || "Unable to create locality.");
       return null;
     }
     const loc: SelectOption = data.locality;
     setLocalities((prev) =>
       prev.some((x) => x.id === loc.id) ? prev : [...prev, loc].sort((a, z) => a.name.localeCompare(z.name))
     );
+    toast.success(`Added locality "${loc.name}"`);
     return loc;
   }
 
@@ -332,11 +320,7 @@ export function AdminProjectsClient({
     e.preventDefault();
     if (!form.title.trim()) return;
     if (!form.builderId || !form.cityId || !form.localityId) {
-      await dialog.alert({
-        title: "Missing Required Selection",
-        message: "Please select or add a Builder, City, and Locality.",
-        tone: "warning",
-      });
+      toast.warning("Missing required selection", "Please select or add a Builder, City, and Locality.");
       return;
     }
 
@@ -404,11 +388,10 @@ export function AdminProjectsClient({
       const data = await res.json();
 
       if (!res.ok) {
-        await dialog.alert({
-          title: editingId ? "Unable to Update Project" : "Unable to Create Project",
-          message: data.error || "Please verify your inputs and try again.",
-          tone: "danger",
-        });
+        toast.error(
+          editingId ? "Unable to update project" : "Unable to create project",
+          data.error || "Please verify your inputs and try again."
+        );
         return;
       }
 
@@ -436,8 +419,10 @@ export function AdminProjectsClient({
 
       if (editingId) {
         setProjects((prev) => prev.map((p) => (p.id === editingId ? savedRow : p)));
+        toast.success(`Updated "${savedRow.title}"`);
       } else {
         setProjects((prev) => [savedRow, ...prev]);
+        toast.success(`Created "${savedRow.title}"`);
       }
 
       setModalOpen(false);
@@ -454,6 +439,9 @@ export function AdminProjectsClient({
     });
     if (res.ok) {
       setProjects((prev) => prev.map((p) => (p.id === id ? { ...p, ...data } : p)));
+      toast.success("Project updated");
+    } else {
+      toast.error("Update failed", "Could not update project.");
     }
   }
 
@@ -465,6 +453,9 @@ export function AdminProjectsClient({
           p.id === id ? { ...p, publishStatus: "ARCHIVED", isFeatured: false } : p
         )
       );
+      toast.success("Project archived");
+    } else {
+      toast.error("Archive failed", "Could not archive project.");
     }
   }
 
@@ -484,12 +475,9 @@ export function AdminProjectsClient({
     });
     if (res.ok) {
       setProjects((prev) => prev.filter((p) => p.id !== project.id));
+      toast.success(`Deleted "${project.title}"`);
     } else {
-      await dialog.alert({
-        title: "Unable to Delete Project",
-        message: "Something went wrong while deleting this project. Please try again.",
-        tone: "danger",
-      });
+      toast.error("Unable to delete project", "Something went wrong while deleting this project.");
     }
   }
 
@@ -509,15 +497,15 @@ export function AdminProjectsClient({
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             href="/app/admin/projects/bulk-upload"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#D8CFC0] bg-white text-[#141418] text-xs font-semibold hover:border-[#C8A46B]"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-[#D8CFC0] bg-white text-[#141418] text-xs font-semibold hover:border-[#C8A46B] whitespace-nowrap"
           >
             <FileSpreadsheet className="w-4 h-4 text-[#8A6D3B]" />
-            Bulk Upload Excel / CSV
+            Bulk Upload
           </Link>
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#121216] text-[#FAF8F5] text-xs font-semibold hover:bg-[#26262E]"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#121216] text-[#FAF8F5] text-xs font-semibold hover:bg-[#26262E] whitespace-nowrap"
           >
             <Plus className="w-4 h-4 text-[#C8A46B]" />
             New Project

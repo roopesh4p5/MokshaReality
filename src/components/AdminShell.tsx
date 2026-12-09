@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Building2,
   Users,
+  UserCog,
   CalendarClock,
   ClipboardCheck,
   FileSpreadsheet,
@@ -15,7 +16,12 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { MokshaLogo } from "./MokshaLogo";
-import { SessionPayload } from "@/lib/auth";
+import type { SessionPayload } from "@/lib/auth";
+import {
+  canAccessModule,
+  formatRoleLabel,
+  isSalesExecutiveRole,
+} from "@/lib/roles";
 
 export function AdminShell({
   session,
@@ -28,13 +34,40 @@ export function AdminShell({
   const router = useRouter();
 
   const navItems = [
-    { label: "Dashboard", href: "/app/admin", icon: LayoutDashboard },
-    { label: "Projects CMS", href: "/app/admin/projects", icon: Building2 },
-    { label: "Bulk Excel Upload", href: "/app/admin/projects/bulk-upload", icon: FileSpreadsheet },
-    { label: "Lead CRM", href: "/app/admin/leads", icon: Users },
-    { label: "Site Visits", href: "/app/admin/visits", icon: CalendarClock },
-    { label: "Owner Submissions", href: "/app/admin/submissions", icon: ClipboardCheck },
-    { label: "Security & 2FA", href: "/app/admin/security", icon: ShieldCheck },
+    ...(!isSalesExecutiveRole(session.role)
+      ? [{ label: "Dashboard", href: "/app/admin", icon: LayoutDashboard }]
+      : []),
+    ...(canAccessModule(session.role, "projects")
+      ? [
+          { label: "Projects CMS", href: "/app/admin/projects", icon: Building2 },
+          {
+            label: "Bulk Excel Upload",
+            href: "/app/admin/projects/bulk-upload",
+            icon: FileSpreadsheet,
+          },
+        ]
+      : []),
+    ...(canAccessModule(session.role, "leads")
+      ? [{ label: "Lead CRM", href: "/app/admin/leads", icon: Users }]
+      : []),
+    ...(canAccessModule(session.role, "visits")
+      ? [{ label: "Site Visits", href: "/app/admin/visits", icon: CalendarClock }]
+      : []),
+    ...(canAccessModule(session.role, "projects")
+      ? [
+          {
+            label: "Owner Submissions",
+            href: "/app/admin/submissions",
+            icon: ClipboardCheck,
+          },
+        ]
+      : []),
+    ...(canAccessModule(session.role, "users")
+      ? [{ label: "Team & Users", href: "/app/admin/users", icon: UserCog }]
+      : []),
+    ...(canAccessModule(session.role, "security")
+      ? [{ label: "Security & 2FA", href: "/app/admin/security", icon: ShieldCheck }]
+      : []),
   ];
 
   async function handleLogout() {
@@ -53,7 +86,7 @@ export function AdminShell({
           <div className="p-3 rounded-xl bg-[#1C1C22] border border-[#2C2C35] text-xs space-y-0.5">
             <p className="font-semibold text-white">{session.name}</p>
             <p className="text-[#C8A46B] text-[10px] uppercase tracking-wider font-semibold">
-              {session.role.replace("_", " ")}
+              {formatRoleLabel(session.role)}
             </p>
           </div>
 

@@ -16,6 +16,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { MokshaLogo } from "@/components/MokshaLogo";
+import { useToast } from "@/components/ToastProvider";
 
 type LoginStep = "CREDENTIALS" | "ENROLL" | "RECOVERY_CODES" | "VERIFY";
 
@@ -28,6 +29,7 @@ interface AuthUserSummary {
 
 export function AdminLoginView() {
   const router = useRouter();
+  const toast = useToast();
   const [step, setStep] = useState<LoginStep>("CREDENTIALS");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -43,12 +45,10 @@ export function AdminLoginView() {
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [copiedCodes, setCopiedCodes] = useState(false);
 
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     setLoading(true);
     try {
       const res = await fetch("/api/auth/login", {
@@ -58,7 +58,7 @@ export function AdminLoginView() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Invalid credentials");
+        toast.error("Sign-in failed", data.error || "Invalid credentials");
         return;
       }
 
@@ -70,13 +70,15 @@ export function AdminLoginView() {
         setQrDataUrl(data.qrDataUrl || "");
         setManualSecret(data.manualSecret || "");
         setStep("ENROLL");
+        toast.info("Set up Authenticator 2FA to continue");
       } else if (data.requiresTotp) {
         setStep("VERIFY");
       } else {
+        toast.success("Signed in");
         router.refresh();
       }
     } catch {
-      setError("Network error while signing in.");
+      toast.error("Network error", "Unable to sign in right now.");
     } finally {
       setLoading(false);
     }
@@ -84,7 +86,6 @@ export function AdminLoginView() {
 
   async function handleConfirmSetup(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     setLoading(true);
     try {
       const res = await fetch("/api/auth/totp/confirm-setup", {
@@ -94,14 +95,15 @@ export function AdminLoginView() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Invalid authenticator code");
+        toast.error("Verification failed", data.error || "Invalid authenticator code");
         return;
       }
 
       setRecoveryCodes(data.recoveryCodes || []);
       setStep("RECOVERY_CODES");
+      toast.success("Authenticator 2FA enabled");
     } catch {
-      setError("Network error while confirming 2FA setup.");
+      toast.error("Network error", "Unable to confirm 2FA setup.");
     } finally {
       setLoading(false);
     }
@@ -109,7 +111,6 @@ export function AdminLoginView() {
 
   async function handleVerifyLogin(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     setLoading(true);
     try {
       const res = await fetch("/api/auth/totp/verify-login", {
@@ -119,12 +120,13 @@ export function AdminLoginView() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Verification failed");
+        toast.error("Verification failed", data.error || "Verification failed");
         return;
       }
+      toast.success("Welcome back");
       router.refresh();
     } catch {
-      setError("Network error while verifying 2FA code.");
+      toast.error("Network error", "Unable to verify 2FA code.");
     } finally {
       setLoading(false);
     }
@@ -163,7 +165,6 @@ export function AdminLoginView() {
 
   function resetToCredentials() {
     setStep("CREDENTIALS");
-    setError(null);
     setTotpCode("");
     setQrDataUrl("");
     setManualSecret("");
@@ -192,12 +193,6 @@ export function AdminLoginView() {
               <Lock className="w-4 h-4 text-[#C8A46B]" />
               Advisor Sign In
             </div>
-
-            {error && (
-              <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
-                {error}
-              </div>
-            )}
 
             <div>
               <label className="block text-xs text-[#B7B0A4] mb-1">Advisor / Team Email</label>
@@ -257,12 +252,6 @@ export function AdminLoginView() {
               </p>
             </div>
 
-            {error && (
-              <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
-                {error}
-              </div>
-            )}
-
             {qrDataUrl && (
               <div className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-white">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -316,7 +305,7 @@ export function AdminLoginView() {
               disabled={loading}
               className="w-full py-3 rounded-full bg-[#C8A46B] text-[#121216] text-sm font-semibold hover:bg-[#D5B57D] transition"
             >
-              {loading ? "Enabling 2FA..." : "Verify & Enable 2FA"}
+              {loading ? "Enabling..." : "Enable 2FA"}
             </button>
 
             <button
@@ -377,7 +366,7 @@ export function AdminLoginView() {
               onClick={() => router.refresh()}
               className="w-full py-3 rounded-full bg-[#C8A46B] text-[#121216] text-sm font-semibold hover:bg-[#D5B57D] transition"
             >
-              I&apos;ve Saved My Codes — Enter Workspace
+              Continue
             </button>
           </div>
         )}
@@ -400,12 +389,6 @@ export function AdminLoginView() {
                   : "Enter the 6-digit code from your authenticator app."}
               </p>
             </div>
-
-            {error && (
-              <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
-                {error}
-              </div>
-            )}
 
             <div>
               <label className="block text-xs text-[#B7B0A4] mb-1">
@@ -439,7 +422,6 @@ export function AdminLoginView() {
                 onClick={() => {
                   setUseRecoveryCode((v) => !v);
                   setTotpCode("");
-                  setError(null);
                 }}
                 className="inline-flex items-center gap-1 text-[#C8A46B] hover:underline"
               >

@@ -1,17 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { normalizePhone, buildProjectWhatsAppUrl, buildWhatsAppUrl } from "@/lib/constants";
-import { getAdminSession, canAccessModule } from "@/lib/auth";
+import {
+  canAccessModule,
+  canAssignLeads,
+  canCreateLeadsInCrm,
+  getAdminSession,
+  isSalesExecutiveRole,
+} from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const session = await getAdminSession();
+    const isCrmCreate = body.sourceMode === "CRM";
+
+    if (isCrmCreate) {
+      if (!session || !canCreateLeadsInCrm(session.role)) {
+        return NextResponse.json(
+          { error: "Forbidden: Only Marketing, Admin, or Super Admin can add CRM leads." },
+          { status: 403 }
+        );
+      }
+    }
+
     const name = String(body.name || "").trim();
     const phone = String(body.phone || "").trim();
     const email = body.email ? String(body.email).trim() : null;
 
     if (!name || name.length < 2) {
-      return NextResponse.json({ error: "Please enter your full name." }, { status: 400 });
+      return NextResponse.json({ error: "Please enter the client's full name." }, { status: 400 });
     }
     const normalized = normalizePhone(phone);
     if (normalized.length < 10) {
@@ -31,6 +49,34 @@ export async function POST(req: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
 
+    let interestedProjectName: string | null = body.interestedProjectName
+      ? String(body.interestedProjectName).trim()
+      : null;
+    const interestedProjectId: string | null = body.interestedProjectId || null;
+
+    if (interestedProjectId && !interestedProjectName) {
+      const project = await prisma.project.findUnique({
+        where: { id: interestedProjectId },
+        select: { title: true },
+      });
+      if (project) {
+        interestedProjectName = project.title;
+      }
+    }
+
+    const validTemps = new Set(["HOT", "WARM", "COLD"]);
+    const rawTemp = String(body.leadTemperature || "WARM").toUpperCase();
+    const leadTemperature = validTemps.has(rawTemp) ? rawTemp : "WARM";
+
+    const clientInterest = body.clientInterest
+      ? String(body.clientInterest).trim()
+      : "MEDIUM";
+
+    const assignedToId =
+      session && canAssignLeads(session.role) && body.assignedToId
+        ? String(body.assignedToId)
+        : null;
+
     const count = await prisma.lead.count();
     const leadCode = `MR-2026-${1001 + count + Math.floor(Math.random() * 90)}`;
 
@@ -41,17 +87,18 @@ export async function POST(req: NextRequest) {
         phone,
         normalizedPhone: normalized,
         email,
-        city: body.city || null,
-        preferredLocality: body.preferredLocality || null,
-        budget: body.budget || null,
-        propertyType: body.propertyType || null,
-        bhk: body.bhk || null,
-        interestedProjectId: body.interestedProjectId || null,
-        interestedProjectName: body.interestedProjectName || null,
-        buyingTimeline: body.buyingTimeline || null,
-        message: body.message || null,
-        source: body.source || "CONTACT_FORM",
-        sourcePage: body.sourcePage || "/",
+        city: body.city ? String(body.city).trim() : null,
+        preferredLocality: body.preferredLocality ? String(body.preferredLocality).trim() : null,
+        budget: body.budget ? String(body.budget).trim() : null,
+        propertyType: body.propertyType ? String(body.propertyType).trim() : null,
+        bhk: body.bhk ? String(body.bhk).trim() : null,
+        interestedProjectId,
+        interestedProjectName,
+        buyingTimeline: body.buyingTimeline ? String(body.buyingTimeline).trim() : null,
+        message: body.message ? String(body.message).trim() : null,
+        notes: body.notes ? String(body.notes).trim() : null,
+        source: body.source ? String(body.source).trim() : isCrmCreate ? "DIGITAL_MARKETING" : "CONTACT_FORM",
+        sourcePage: body.sourcePage || (isCrmCreate ? "/app/admin/leads" : "/"),
         utmSource: body.utmSource || null,
         utmMedium: body.utmMedium || null,
         utmCampaign: body.utmCampaign || null,
@@ -59,17 +106,41 @@ export async function POST(req: NextRequest) {
         isDuplicateFlagged: Boolean(existingDuplicate),
         duplicateOfId: existingDuplicate?.id || null,
         status: "NEW",
+        leadTemperature,
+        clientInterest,
+        assignedToId,
+        addedById: session?.userId || null,
+        nextFollowUp: body.nextFollowUp ? new Date(body.nextFollowUp) : null,
+      },
+      include: {
+        assignedTo: { select: { id: true, name: true, role: true } },
+        addedBy: { select: { id: true, name: true, role: true } },
+        activities: { orderBy: { createdAt: "desc" } },
       },
     });
 
     await prisma.leadActivity.create({
       data: {
         leadId: lead.id,
+        userId: session?.userId || null,
         activityType: "NOTE",
-        outcome: "Enquiry Submitted",
-        notes: `New enquiry captured via ${lead.source} (${lead.sourcePage || "/"}).${
-          existingDuplicate ? ` Flagged as likely duplicate of ${existingDuplicate.leadCode}.` : ""
-        }`,
+        outcome: isCrmCreate ? "Added in CRM" : "Enquiry Submitted",
+        notes: isCrmCreate && session
+          ? `Client lead added by ${session.name} (${session.role.replace(/_/g, " ")}) via ${lead.source}${
+              lead.preferredLocality ? ` · Location: ${lead.preferredLocality}` : ""
+            }.${existingDuplicate ? ` Flagged as likely duplicate of ${existingDuplicate.leadCode}.` : ""}`
+          : `New enquiry captured via ${lead.source} (${lead.sourcePage || "/"}).${
+              existingDuplicate ? ` Flagged as likely duplicate of ${existingDuplicate.leadCode}.` : ""
+            }`,
+      },
+    });
+
+    const refreshedLead = await prisma.lead.findUnique({
+      where: { id: lead.id },
+      include: {
+        assignedTo: { select: { id: true, name: true, role: true } },
+        addedBy: { select: { id: true, name: true, role: true } },
+        activities: { orderBy: { createdAt: "desc" } },
       },
     });
 
@@ -91,6 +162,7 @@ export async function POST(req: NextRequest) {
         id: lead.id,
         isDuplicateFlagged: lead.isDuplicateFlagged,
         whatsappUrl,
+        lead: refreshedLead,
       },
       { status: 201 }
     );
@@ -109,22 +181,29 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status");
   const city = searchParams.get("city");
+  const locality = searchParams.get("locality");
+  const temperature = searchParams.get("temperature");
   const source = searchParams.get("source");
   const format = searchParams.get("format");
 
   const where: Record<string, unknown> = {};
   if (status && status !== "ALL") where.status = status;
   if (city && city !== "ALL") where.city = city;
+  if (locality && locality !== "ALL") where.preferredLocality = locality;
+  if (temperature && temperature !== "ALL") where.leadTemperature = temperature;
   if (source && source !== "ALL") where.source = source;
-  if (session.role === "SALES_EXECUTIVE") {
+
+  // Sales Executives / Telecallers can ONLY view leads assigned to them.
+  if (isSalesExecutiveRole(session.role)) {
     where.assignedToId = session.userId;
   }
 
   const leads = await prisma.lead.findMany({
     where,
     include: {
-      assignedTo: { select: { id: true, name: true, email: true } },
-      activities: { orderBy: { createdAt: "desc" }, take: 5 },
+      assignedTo: { select: { id: true, name: true, email: true, role: true } },
+      addedBy: { select: { id: true, name: true, role: true } },
+      activities: { orderBy: { createdAt: "desc" }, take: 10 },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -141,8 +220,12 @@ export async function GET(req: NextRequest) {
       "Project",
       "BHK",
       "Source",
-      "Status",
+      "Temperature",
+      "Client Interest",
+      "Stage",
+      "Next Follow-Up",
       "Assigned To",
+      "Added By",
       "Created At",
     ].join(",");
 
@@ -158,8 +241,12 @@ export async function GET(req: NextRequest) {
         l.interestedProjectName || "",
         l.bhk || "",
         l.source,
+        l.leadTemperature,
+        l.clientInterest,
         l.status,
+        l.nextFollowUp ? l.nextFollowUp.toISOString() : "",
         l.assignedTo?.name || "Unassigned",
+        l.addedBy?.name || "Website",
         l.createdAt.toISOString(),
       ]
         .map((val) => `"${String(val).replace(/"/g, '""')}"`)

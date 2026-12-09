@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useId, useState } from "react";
-import { ImagePlus, RefreshCw, Star, Trash2, AlertTriangle } from "lucide-react";
+import { ImagePlus, RefreshCw, Star, Trash2 } from "lucide-react";
+import { useToast } from "./ToastProvider";
 
 async function compressImageIfNeeded(file: File): Promise<File> {
   // Only compress large files (> 1.1 MB) that browsers can render cleanly onto canvas
@@ -67,17 +68,16 @@ export function ImageUploadManager({
   compact?: boolean;
   maxImages?: number;
 }) {
+  const toast = useToast();
   const inputId = useId();
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function handleFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
-    setError(null);
 
     const remaining = maxImages - images.length;
     if (remaining <= 0) {
-      setError(`Maximum ${maxImages} images allowed.`);
+      toast.warning(`Maximum ${maxImages} images allowed`);
       return;
     }
 
@@ -101,7 +101,7 @@ export function ImageUploadManager({
         });
         const data = await res.json();
         if (!res.ok) {
-          setError(data.error || "Image upload failed.");
+          toast.error("Upload failed", data.error || "Image upload failed.");
           break;
         }
         const urls = (data.assets || []).map((a: { url: string }) => a.url);
@@ -110,9 +110,10 @@ export function ImageUploadManager({
 
       if (nextUrls.length > 0) {
         onChange([...images, ...nextUrls]);
+        toast.success(`Uploaded ${nextUrls.length} image${nextUrls.length > 1 ? "s" : ""}`);
       }
     } catch {
-      setError("Network error while uploading images.");
+      toast.error("Network error", "Could not upload images right now.");
     } finally {
       setUploading(false);
     }
@@ -167,13 +168,6 @@ export function ImageUploadManager({
           }}
         />
       </div>
-
-      {error && (
-        <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-1.5">
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
 
       {images.length === 0 ? (
         <label

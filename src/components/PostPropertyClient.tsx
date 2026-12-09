@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, ArrowRight, ArrowLeft, ShieldCheck } from "lucide-react";
 import { ImageUploadManager } from "./ImageUploadManager";
+import { useToast } from "./ToastProvider";
 
 export function PostPropertyClient() {
   const [step, setStep] = useState(1);
@@ -27,15 +28,14 @@ export function PostPropertyClient() {
 
   const [photos, setPhotos] = useState<string[]>([]);
   const [documentsNote, setDocumentsNote] = useState("");
+  const toast = useToast();
   const [consentAccepted, setConsentAccepted] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     setSubmitting(true);
     try {
       const res = await fetch("/api/owner-submissions", {
@@ -64,12 +64,13 @@ export function PostPropertyClient() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Unable to submit property.");
+        toast.error("Submission failed", data.error || "Unable to submit property.");
       } else {
         setSubmittedId(data.submission.id);
+        toast.success("Property submitted for verification");
       }
     } catch {
-      setError("Network error while submitting.");
+      toast.error("Network error", "Unable to submit property right now.");
     } finally {
       setSubmitting(false);
     }
@@ -152,12 +153,6 @@ export function PostPropertyClient() {
         onSubmit={handleSubmit}
         className="bg-white border border-[#E6DFD3] rounded-3xl p-6 sm:p-8 space-y-5 shadow-sm"
       >
-        {error && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
-            {error}
-          </div>
-        )}
-
         {step === 1 && (
           <div className="space-y-4">
             <h2 className="font-display text-2xl font-semibold">1. Owner Contact Details</h2>

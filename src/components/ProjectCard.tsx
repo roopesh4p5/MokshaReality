@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -44,7 +44,6 @@ export interface ProjectCardData {
 export function ProjectCard({ project }: { project: ProjectCardData }) {
   const { savedProjectIds, compareProjectIds, toggleSaveProject, toggleCompareProject } =
     useUserPreferences();
-  const [limitNotice, setLimitNotice] = useState(false);
 
   const images = safeJsonParse<string[]>(project.images, []);
   const coverImage = images[0] || null;
@@ -57,11 +56,7 @@ export function ProjectCard({ project }: { project: ProjectCardData }) {
   const isCompared = compareProjectIds.includes(project.id);
 
   function handleCompare() {
-    const res = toggleCompareProject(project.id);
-    if (res.limitReached) {
-      setLimitNotice(true);
-      setTimeout(() => setLimitNotice(false), 2500);
-    }
+    toggleCompareProject(project.id);
   }
 
   return (
@@ -130,12 +125,6 @@ export function ProjectCard({ project }: { project: ProjectCardData }) {
           </div>
         </div>
       </div>
-
-      {limitNotice && (
-        <div className="bg-amber-50 text-amber-900 text-xs px-4 py-1.5 border-b border-amber-200">
-          You can compare up to 3 projects at once.
-        </div>
-      )}
 
       <div className="p-5 flex-1 flex flex-col justify-between gap-4">
         <div className="space-y-2.5">

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAdminSession, canAccessModule } from "@/lib/auth";
+import {
+  canAccessModule,
+  canAssignLeads,
+  getAdminSession,
+  isSalesExecutiveRole,
+} from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   try {
@@ -18,10 +23,27 @@ export async function POST(req: NextRequest) {
     }
 
     const session = await getAdminSession();
-
-    // Also ensure a CRM lead exists or is created when a public user schedules a site visit
     let leadId: string | null = body.leadId || null;
-    if (!leadId) {
+
+    if (leadId) {
+      const linkedLead = await prisma.lead.findUnique({
+        where: { id: leadId },
+        select: { id: true, assignedToId: true },
+      });
+      if (!linkedLead) {
+        return NextResponse.json({ error: "Linked lead not found." }, { status: 404 });
+      }
+      if (
+        session &&
+        isSalesExecutiveRole(session.role) &&
+        linkedLead.assignedToId !== session.userId
+      ) {
+        return NextResponse.json(
+          { error: "Forbidden: You can only schedule visits for leads assigned to you." },
+          { status: 403 }
+        );
+      }
+    } else {
       const normalized = customerPhone.replace(/\D/g, "").slice(-10);
       const count = await prisma.lead.count();
       const lead = await prisma.lead.create({
@@ -36,11 +58,27 @@ export async function POST(req: NextRequest) {
           source: "SITE_VISIT_REQUEST",
           sourcePage: body.sourcePage || "/projects",
           status: "SITE_VISIT_SCHEDULED",
+          leadTemperature: "HOT",
+          clientInterest: "SITE_VISIT_READY",
+          assignedToId:
+            session && isSalesExecutiveRole(session.role)
+              ? session.userId
+              : session && canAssignLeads(session.role) && body.assignedToId
+                ? String(body.assignedToId)
+                : null,
+          addedById: session?.userId || null,
           notes: `Site visit requested for ${scheduledAt.toLocaleString("en-IN")}.`,
         },
       });
       leadId = lead.id;
     }
+
+    const assignedToId =
+      session && isSalesExecutiveRole(session.role)
+        ? session.userId
+        : session && canAssignLeads(session.role) && body.assignedToId
+          ? String(body.assignedToId)
+          : session?.userId || null;
 
     const visit = await prisma.siteVisit.create({
       data: {
@@ -50,11 +88,35 @@ export async function POST(req: NextRequest) {
         customerName,
         customerPhone,
         scheduledAt,
-        assignedToId: body.assignedToId || session?.userId || null,
+        assignedToId,
         status: "SCHEDULED",
         nextStep: body.nextStep || "Confirm pickup/location pin on WhatsApp",
       },
+      include: {
+        assignedTo: { select: { id: true, name: true } },
+      },
     });
+
+    if (body.leadId && leadId) {
+      await prisma.lead.update({
+        where: { id: leadId },
+        data: {
+          status: "SITE_VISIT_SCHEDULED",
+          lastInteraction: new Date(),
+        },
+      });
+      await prisma.leadActivity.create({
+        data: {
+          leadId,
+          userId: session?.userId || null,
+          activityType: "STATUS_CHANGE",
+          outcome: "Site Visit Scheduled",
+          notes: `Site visit scheduled for ${projectName} on ${scheduledAt.toLocaleString("en-IN")}${
+            session ? ` by ${session.name}` : ""
+          }.`,
+        },
+      });
+    }
 
     return NextResponse.json({ success: true, visit }, { status: 201 });
   } catch (err) {
@@ -69,7 +131,17 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const where = isSalesExecutiveRole(session.role)
+    ? {
+        OR: [
+          { assignedToId: session.userId },
+          { lead: { assignedToId: session.userId } },
+        ],
+      }
+    : {};
+
   const visits = await prisma.siteVisit.findMany({
+    where,
     include: {
       assignedTo: { select: { id: true, name: true } },
       project: { select: { id: true, title: true, slug: true } },

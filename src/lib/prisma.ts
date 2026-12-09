@@ -1,49 +1,38 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
+import { maskDatabaseUrl, resolveDatabaseUrls } from "./db-adapter.mjs";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
+  prismaSignature: string | undefined;
+  prismaTargetLogged: boolean | undefined;
 };
 
-function resolveDatasourceUrl(): string | undefined {
-  // Prefer pooled database URLs in serverless environments to avoid exhausting
-  // direct-connection limits (e.g., prisma_migration role limits).
-  const candidates = [
-    process.env.DATABASE_URL_POOLED,
-    process.env.POSTGRES_URL,
-    process.env.DATABASE_URL,
-  ];
-  const raw =
-    candidates.find(
-      (url) => url?.startsWith("postgres://") || url?.startsWith("postgresql://")
-    ) ?? process.env.DATABASE_URL;
+const resolved = resolveDatabaseUrls(process.env);
+const datasourceUrl = resolved.runtimeUrl;
+const dmmfSignature = Prisma.dmmf.datamodel.models
+  .map((m) => `${m.name}:${m.fields.map((f) => f.name).join(",")}`)
+  .join("|");
+const currentSignature = `${datasourceUrl ?? ""}|${dmmfSignature}`;
 
-  if (!raw) return undefined;
-
-  if (
-    process.env.NODE_ENV === "production" &&
-    (raw.startsWith("postgres://") || raw.startsWith("postgresql://"))
-  ) {
-    try {
-      const parsed = new URL(raw);
-      if (!parsed.searchParams.has("connection_limit")) {
-        parsed.searchParams.set("connection_limit", "1");
-      }
-      return parsed.toString();
-    } catch {
-      return raw;
-    }
+if (!globalForPrisma.prismaTargetLogged) {
+  globalForPrisma.prismaTargetLogged = true;
+  if (process.env.NODE_ENV === "development") {
+    console.info(
+      `[db-adapter] target=${resolved.target} source=${resolved.sourceVar ?? "none"} url=${maskDatabaseUrl(datasourceUrl)}`
+    );
   }
-
-  return raw;
 }
 
-const datasourceUrl = resolveDatasourceUrl();
+const shouldRecreate =
+  !globalForPrisma.prisma || globalForPrisma.prismaSignature !== currentSignature;
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    ...(datasourceUrl ? { datasourceUrl } : {}),
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-  });
+export const prisma = shouldRecreate
+  ? new PrismaClient({
+      ...(datasourceUrl ? { datasourceUrl } : {}),
+      log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+    })
+  : globalForPrisma.prisma!;
 
 globalForPrisma.prisma = prisma;
+globalForPrisma.prismaSignature = currentSignature;
+export const activeDbTarget = resolved.target;

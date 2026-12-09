@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useSyncExternalStore } from "react";
+import { useToast } from "./ToastProvider";
 
 export interface SavedSearchItem {
   id: string;
@@ -82,13 +83,16 @@ function writeSnapshot(next: StoredPreferences) {
 }
 
 export function UserPreferencesProvider({ children }: { children: React.ReactNode }) {
+  const toast = useToast();
   const prefs = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   function toggleSaveProject(id: string) {
-    const nextSaved = prefs.savedProjectIds.includes(id)
+    const alreadySaved = prefs.savedProjectIds.includes(id);
+    const nextSaved = alreadySaved
       ? prefs.savedProjectIds.filter((item) => item !== id)
       : [...prefs.savedProjectIds, id];
     writeSnapshot({ ...prefs, savedProjectIds: nextSaved });
+    toast.info(alreadySaved ? "Removed from wishlist" : "Saved to wishlist");
   }
 
   function toggleCompareProject(id: string) {
@@ -97,20 +101,24 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
         ...prefs,
         compareProjectIds: prefs.compareProjectIds.filter((item) => item !== id),
       });
+      toast.info("Removed from comparison");
       return { added: false, limitReached: false };
     }
     if (prefs.compareProjectIds.length >= 3) {
+      toast.info("Comparison limit reached", "You can compare up to 3 projects at once.");
       return { added: false, limitReached: true };
     }
     writeSnapshot({
       ...prefs,
       compareProjectIds: [...prefs.compareProjectIds, id],
     });
+    toast.success("Added to comparison");
     return { added: true, limitReached: false };
   }
 
   function clearCompare() {
     writeSnapshot({ ...prefs, compareProjectIds: [] });
+    toast.info("Comparison cleared");
   }
 
   function saveSearch(label: string, url: string) {

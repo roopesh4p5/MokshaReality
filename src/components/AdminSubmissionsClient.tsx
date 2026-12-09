@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
+import { useToast } from "./ToastProvider";
 
 interface SubmissionRow {
   id: string;
@@ -26,18 +27,30 @@ export function AdminSubmissionsClient({
 }: {
   initialSubmissions: SubmissionRow[];
 }) {
+  const toast = useToast();
   const [submissions, setSubmissions] = useState(initialSubmissions);
 
   async function handleAction(id: string, status: "APPROVED" | "REJECTED") {
-    const res = await fetch(`/api/owner-submissions/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) {
-      setSubmissions((prev) =>
-        prev.map((s) => (s.id === id ? { ...s, status } : s))
-      );
+    try {
+      const res = await fetch(`/api/owner-submissions/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        setSubmissions((prev) =>
+          prev.map((s) => (s.id === id ? { ...s, status } : s))
+        );
+        toast.success(
+          status === "APPROVED"
+            ? "Submission approved & published"
+            : "Submission rejected"
+        );
+      } else {
+        toast.error("Action failed", "Could not update submission status.");
+      }
+    } catch {
+      toast.error("Network error", "Could not update submission status.");
     }
   }
 
@@ -109,7 +122,7 @@ export function AdminSubmissionsClient({
                     className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-full bg-emerald-800 text-white text-xs font-semibold"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    Approve &amp; Publish
+                    Approve
                   </button>
                   <button
                     type="button"

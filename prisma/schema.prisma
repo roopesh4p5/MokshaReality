@@ -1,3 +1,6 @@
+// Single source of truth for both local PostgreSQL (dev) and Supabase PostgreSQL (production).
+// Managed by `src/lib/db-adapter.mjs` and `scripts/db-sync.mjs`.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -13,7 +16,7 @@ model User {
   email             String         @unique
   phone             String?
   passwordHash      String
-  role              String         @default("SALES_EXECUTIVE") // SUPER_ADMIN, ADMIN, SALES_MANAGER, SALES_EXECUTIVE, CONTENT_MANAGER
+  role              String         @default("SALES_EXECUTIVE") // SUPER_ADMIN, ADMIN, DIGITAL_MARKETING, SALES_EXECUTIVE
   active            Boolean        @default(true)
   totpEnabled       Boolean        @default(false)
   totpSecret        String?
@@ -23,6 +26,7 @@ model User {
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
   assignedLeads     Lead[]         @relation("AssignedLeads")
+  addedLeads        Lead[]         @relation("AddedLeads")
   activities        LeadActivity[]
   siteVisits        SiteVisit[]    @relation("AssignedVisits")
 }
@@ -192,9 +196,13 @@ model Lead {
   utmMedium             String?
   utmCampaign           String?
   status                String         @default("NEW") // NEW, CONTACTED, QUALIFIED, SITE_VISIT_SCHEDULED, SITE_VISIT_COMPLETED, NEGOTIATION, CONVERTED, LOST_ON_HOLD
+  leadTemperature       String         @default("WARM") // HOT, WARM, COLD
+  clientInterest        String         @default("MEDIUM") // HIGH, MEDIUM, LOW
   lostReason            String?
   assignedToId          String?
   assignedTo            User?          @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
+  addedById             String?
+  addedBy               User?          @relation("AddedLeads", fields: [addedById], references: [id], onDelete: SetNull)
   nextFollowUp          DateTime?
   lastInteraction       DateTime?
   notes                 String?

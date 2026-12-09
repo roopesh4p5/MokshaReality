@@ -1,6 +1,11 @@
 import React from "react";
 import { redirect } from "next/navigation";
-import { getAdminSession, canAccessModule } from "@/lib/auth";
+import {
+  canAccessModule,
+  canAssignLeads,
+  getAdminSession,
+  isSalesExecutiveRole,
+} from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminVisitsClient } from "@/components/AdminVisitsClient";
@@ -12,8 +17,21 @@ export default async function AdminVisitsPage() {
   if (!session) redirect("/app/admin");
   if (!canAccessModule(session.role, "visits")) redirect("/app/admin");
 
+  const isSalesExec = isSalesExecutiveRole(session.role);
+  const canAssign = canAssignLeads(session.role);
+
+  const visitWhere = isSalesExec
+    ? {
+        OR: [
+          { assignedToId: session.userId },
+          { lead: { assignedToId: session.userId } },
+        ],
+      }
+    : {};
+
   const [visits, projects, salesUsers] = await Promise.all([
     prisma.siteVisit.findMany({
+      where: visitWhere,
       include: { assignedTo: { select: { id: true, name: true } } },
       orderBy: { scheduledAt: "asc" },
     }),
@@ -22,10 +40,16 @@ export default async function AdminVisitsPage() {
       select: { id: true, title: true },
       orderBy: { title: "asc" },
     }),
-    prisma.user.findMany({
-      where: { active: true },
-      select: { id: true, name: true },
-    }),
+    canAssign
+      ? prisma.user.findMany({
+          where: {
+            active: true,
+            role: { in: ["SUPER_ADMIN", "ADMIN", "SALES_EXECUTIVE", "SALES_MANAGER"] },
+          },
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        })
+      : Promise.resolve([{ id: session.userId, name: session.name }]),
   ]);
 
   return (
@@ -38,6 +62,8 @@ export default async function AdminVisitsPage() {
           }))}
           projects={projects}
           salesUsers={salesUsers}
+          canAssign={canAssign}
+          currentUserId={session.userId}
         />
       </div>
     </AdminShell>

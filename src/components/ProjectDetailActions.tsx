@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { BRAND, buildProjectWhatsAppUrl } from "@/lib/constants";
 import { useUserPreferences } from "./UserPreferencesProvider";
-import { useDialog } from "./DialogProvider";
+import { useToast } from "./ToastProvider";
 
 export function ProjectDetailActions({
   projectId,
@@ -30,14 +30,13 @@ export function ProjectDetailActions({
 }) {
   const { savedProjectIds, compareProjectIds, toggleSaveProject, toggleCompareProject } =
     useUserPreferences();
-  const dialog = useDialog();
+  const toast = useToast();
 
   const [visitOpen, setVisitOpen] = useState(false);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
   const [visitSuccess, setVisitSuccess] = useState(false);
-  const [visitError, setVisitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const isSaved = savedProjectIds.includes(projectId);
@@ -45,7 +44,6 @@ export function ProjectDetailActions({
 
   async function handleBookVisit(e: React.FormEvent) {
     e.preventDefault();
-    setVisitError(null);
     setSubmitting(true);
     try {
       const res = await fetch("/api/visits", {
@@ -63,12 +61,13 @@ export function ProjectDetailActions({
       });
       const data = await res.json();
       if (!res.ok) {
-        setVisitError(data.error || "Unable to schedule visit.");
+        toast.error("Booking failed", data.error || "Unable to schedule visit.");
       } else {
         setVisitSuccess(true);
+        toast.success("Site visit requested", `We will confirm your tour for ${projectTitle}.`);
       }
     } catch {
-      setVisitError("Network error while booking visit.");
+      toast.error("Network error", "Unable to book site visit right now.");
     } finally {
       setSubmitting(false);
     }
@@ -111,17 +110,17 @@ export function ProjectDetailActions({
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#C8A46B] bg-[#FAF8F5] text-[#141418] text-xs sm:text-sm font-semibold hover:bg-[#F3EFE8]"
         >
           <CalendarClock className="w-4 h-4 text-[#8A6D3B]" />
-          Schedule Site Visit
+          Site Visit
         </button>
 
         <a
           href={brochureUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#E6DFD3] bg-white text-[#141418] text-xs sm:text-sm font-semibold hover:border-[#C8A46B]"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#E6DFD3] bg-white text-[#141418] text-xs sm:text-sm font-semibold hover:border-[#C8A46B] whitespace-nowrap"
         >
           <Download className="w-4 h-4 text-[#8A6D3B]" />
-          Fact Sheet / Brochure
+          Brochure
         </a>
 
         <button
@@ -139,16 +138,8 @@ export function ProjectDetailActions({
 
         <button
           type="button"
-          onClick={async () => {
-            const res = toggleCompareProject(projectId);
-            if (res.limitReached) {
-              await dialog.alert({
-                title: "Comparison Limit Reached",
-                message: "You can compare up to 3 projects at once.",
-                note: "Remove one project from your compare tray to add another.",
-                tone: "info",
-              });
-            }
+          onClick={() => {
+            toggleCompareProject(projectId);
           }}
           className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full border text-xs font-semibold transition ${
             isCompared
@@ -200,12 +191,6 @@ export function ProjectDetailActions({
                   <p className="text-xs text-[#5D5850] mt-1">{projectTitle}</p>
                 </div>
 
-                {visitError && (
-                  <p className="text-xs text-rose-700 bg-rose-50 p-2.5 rounded-lg">
-                    {visitError}
-                  </p>
-                )}
-
                 <div>
                   <label className="block text-xs font-medium mb-1">Full Name *</label>
                   <input
@@ -244,7 +229,7 @@ export function ProjectDetailActions({
                   disabled={submitting}
                   className="w-full py-2.5 rounded-full bg-[#121216] text-white text-sm font-semibold hover:bg-[#26262E]"
                 >
-                  {submitting ? "Booking..." : "Confirm Site Visit Request"}
+                  {submitting ? "Booking..." : "Book Visit"}
                 </button>
               </form>
             )}

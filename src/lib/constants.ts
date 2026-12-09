@@ -90,6 +90,57 @@ export const LEAD_STAGES = [
   { key: "LOST_ON_HOLD", label: "Lost / On Hold", color: "bg-stone-200 text-stone-700 border-stone-300" },
 ] as const;
 
+export const LEAD_TEMPERATURES = [
+  {
+    key: "HOT",
+    label: "Hot",
+    description: "High urgency & immediate follow-up",
+    color: "bg-rose-100 text-rose-900 border-rose-300",
+  },
+  {
+    key: "WARM",
+    label: "Warm",
+    description: "Active follow-up & steady interest",
+    color: "bg-amber-100 text-amber-900 border-amber-300",
+  },
+  {
+    key: "COLD",
+    label: "Cold",
+    description: "Low urgency / long-term nurture",
+    color: "bg-sky-100 text-sky-900 border-sky-200",
+  },
+] as const;
+
+export const CLIENT_INTEREST_LEVELS = [
+  { key: "SITE_VISIT_READY", label: "Ready for Site Visit" },
+  { key: "HIGH", label: "High Interest" },
+  { key: "MEDIUM", label: "Medium Interest" },
+  { key: "LOW", label: "Low / Exploring" },
+  { key: "NOT_INTERESTED", label: "Not Interested" },
+] as const;
+
+export const LEAD_SOURCES = [
+  { key: "DIGITAL_MARKETING", label: "Digital Marketing" },
+  { key: "META_ADS", label: "Meta / Facebook Ads" },
+  { key: "GOOGLE_ADS", label: "Google Ads" },
+  { key: "INSTAGRAM", label: "Instagram Campaign" },
+  { key: "WHATSAPP", label: "WhatsApp Enquiry" },
+  { key: "WEBSITE", label: "Website Enquiry" },
+  { key: "REFERRAL", label: "Client Referral" },
+  { key: "WALK_IN", label: "Walk-In" },
+  { key: "COLD_CALL", label: "Telecalling / Cold Call" },
+] as const;
+
+export const CALL_OUTCOMES = [
+  "Connected - Interested",
+  "Connected - Site Visit Agreed",
+  "Connected - Callback Requested",
+  "Ringing / No Answer",
+  "Switched Off / Busy",
+  "Wrong Number",
+  "Not Interested",
+] as const;
+
 export const SERVICES_DATA = [
   {
     slug: "home-loans",

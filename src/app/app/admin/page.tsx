@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   Building2,
   Users,
@@ -7,10 +8,13 @@ import {
   CheckCircle2,
   Clock,
   ClipboardCheck,
-  Plus,
-  FileSpreadsheet,
+  Flame,
 } from "lucide-react";
-import { getAdminSession } from "@/lib/auth";
+import {
+  canAccessModule,
+  getAdminSession,
+  isSalesExecutiveRole,
+} from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminLoginView } from "@/components/AdminLoginView";
@@ -24,6 +28,14 @@ export default async function AdminOverviewPage() {
     return <AdminLoginView />;
   }
 
+  // Sales Executives / Telecallers only access Lead CRM (assigned) & Site Visits (assigned).
+  if (isSalesExecutiveRole(session.role)) {
+    redirect("/app/admin/leads");
+  }
+
+  const canProjects = canAccessModule(session.role, "projects");
+  const canVisits = canAccessModule(session.role, "visits");
+
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
   const followUpCutoff = new Date(startOfToday.getTime() + 86400000 * 3);
@@ -36,6 +48,7 @@ export default async function AdminOverviewPage() {
     pendingSubmissions,
     totalLeads,
     newLeadsToday,
+    hotLeads,
     followUpsDue,
     scheduledVisits,
     convertedLeads,
@@ -43,22 +56,25 @@ export default async function AdminOverviewPage() {
     recentLeads,
     upcomingVisits,
   ] = await Promise.all([
-    prisma.project.count(),
-    prisma.project.count({ where: { publishStatus: "PUBLISHED" } }),
-    prisma.project.count({
-      where: { status: { in: ["PRE_LAUNCH", "NEW_LAUNCH"] }, publishStatus: "PUBLISHED" },
-    }),
-    prisma.property.count({ where: { publishStatus: "PUBLISHED" } }),
-    prisma.ownerSubmission.count({ where: { status: "PENDING_REVIEW" } }),
+    canProjects ? prisma.project.count() : Promise.resolve(0),
+    canProjects ? prisma.project.count({ where: { publishStatus: "PUBLISHED" } }) : Promise.resolve(0),
+    canProjects
+      ? prisma.project.count({
+          where: { status: { in: ["PRE_LAUNCH", "NEW_LAUNCH"] }, publishStatus: "PUBLISHED" },
+        })
+      : Promise.resolve(0),
+    canProjects ? prisma.property.count({ where: { publishStatus: "PUBLISHED" } }) : Promise.resolve(0),
+    canProjects ? prisma.ownerSubmission.count({ where: { status: "PENDING_REVIEW" } }) : Promise.resolve(0),
     prisma.lead.count(),
     prisma.lead.count({ where: { createdAt: { gte: startOfToday } } }),
+    prisma.lead.count({ where: { leadTemperature: "HOT", status: { notIn: ["CONVERTED", "LOST_ON_HOLD"] } } }),
     prisma.lead.count({
       where: {
         nextFollowUp: { lte: followUpCutoff },
         status: { notIn: ["CONVERTED", "LOST_ON_HOLD"] },
       },
     }),
-    prisma.siteVisit.count({ where: { status: "SCHEDULED" } }),
+    canVisits ? prisma.siteVisit.count({ where: { status: "SCHEDULED" } }) : Promise.resolve(0),
     prisma.lead.count({ where: { status: "CONVERTED" } }),
     prisma.lead.count({ where: { status: "LOST_ON_HOLD" } }),
     prisma.lead.findMany({
@@ -66,22 +82,31 @@ export default async function AdminOverviewPage() {
       orderBy: { createdAt: "desc" },
       take: 6,
     }),
-    prisma.siteVisit.findMany({
-      where: { status: "SCHEDULED" },
-      orderBy: { scheduledAt: "asc" },
-      take: 5,
-    }),
+    canVisits
+      ? prisma.siteVisit.findMany({
+          where: { status: "SCHEDULED" },
+          orderBy: { scheduledAt: "asc" },
+          take: 5,
+        })
+      : Promise.resolve([]),
   ]);
 
   const kpis = [
-    { label: "Active Projects", value: `${activeProjects} / ${totalProjects}`, icon: Building2 },
-    { label: "Pre & New Launches", value: upcomingProjects, icon: Clock },
-    { label: "Resale / Rental Units", value: totalProperties, icon: Building2 },
-    { label: "Pending Owner Approvals", value: pendingSubmissions, icon: ClipboardCheck },
+    ...(canProjects
+      ? [
+          { label: "Active Projects", value: `${activeProjects} / ${totalProjects}`, icon: Building2 },
+          { label: "Pre & New Launches", value: upcomingProjects, icon: Clock },
+          { label: "Resale / Rental Units", value: totalProperties, icon: Building2 },
+          { label: "Pending Owner Approvals", value: pendingSubmissions, icon: ClipboardCheck },
+        ]
+      : []),
     { label: "Total CRM Leads", value: totalLeads, icon: Users },
     { label: "New Leads Today", value: newLeadsToday, icon: Users },
+    { label: "Hot Follow-Ups", value: hotLeads, icon: Flame },
     { label: "Follow-Ups Due (48h)", value: followUpsDue, icon: Clock },
-    { label: "Site Visits Scheduled", value: scheduledVisits, icon: CalendarClock },
+    ...(canVisits
+      ? [{ label: "Site Visits Scheduled", value: scheduledVisits, icon: CalendarClock }]
+      : []),
     { label: "Converted Deals", value: convertedLeads, icon: CheckCircle2 },
     { label: "Lost / On Hold", value: lostLeads, icon: Users },
   ];
@@ -89,38 +114,13 @@ export default async function AdminOverviewPage() {
   return (
     <AdminShell session={session}>
       <div className="max-w-7xl mx-auto space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <p className="text-xs uppercase tracking-widest text-[#8A6D3B] font-semibold">
-              Moksha Realty Operations
-            </p>
-            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#141418]">
-              Executive Dashboard
-            </h1>
-          </div>
-
-          <div className="flex flex-wrap gap-2.5">
-            <Link
-              href="/app/admin/projects"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#121216] text-[#FAF8F5] text-xs font-semibold"
-            >
-              <Plus className="w-3.5 h-3.5 text-[#C8A46B]" />
-              Add / Manage Projects
-            </Link>
-            <Link
-              href="/app/admin/projects/bulk-upload"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#D8CFC0] bg-white text-xs font-semibold hover:border-[#C8A46B]"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-[#8A6D3B]" />
-              Bulk Upload Excel
-            </Link>
-            <Link
-              href="/app/admin/leads"
-              className="px-4 py-2 rounded-full border border-[#D8CFC0] bg-white text-xs font-semibold"
-            >
-              Open Lead CRM
-            </Link>
-          </div>
+        <div>
+          <p className="text-xs uppercase tracking-widest text-[#8A6D3B] font-semibold">
+            Moksha Realty Operations
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#141418]">
+            {canProjects ? "Executive Dashboard" : "Marketing & Lead Overview"}
+          </h1>
         </div>
 
         {/* KPI Grid */}
@@ -144,7 +144,11 @@ export default async function AdminOverviewPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Recent Leads */}
-          <div className="lg:col-span-7 bg-white border border-[#E6DFD3] rounded-2xl p-5 space-y-4">
+          <div
+            className={`${
+              canVisits ? "lg:col-span-7" : "lg:col-span-12"
+            } bg-white border border-[#E6DFD3] rounded-2xl p-5 space-y-4`}
+          >
             <div className="flex items-center justify-between">
               <h2 className="font-display text-2xl font-semibold text-[#141418]">
                 Recent Enquiries
@@ -163,7 +167,8 @@ export default async function AdminOverviewPage() {
                         {l.name} <span className="font-mono text-[11px] text-[#8A8377]">({l.leadCode})</span>
                       </p>
                       <p className="text-[#5D5850]">
-                        {l.phone} · {l.interestedProjectName || l.city || "General Enquiry"}
+                        {l.phone} · {l.preferredLocality || l.city || "Bengaluru"} ·{" "}
+                        {l.interestedProjectName || "General Enquiry"}
                       </p>
                     </div>
                     <span
@@ -180,36 +185,38 @@ export default async function AdminOverviewPage() {
           </div>
 
           {/* Scheduled Site Visits */}
-          <div className="lg:col-span-5 bg-white border border-[#E6DFD3] rounded-2xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-2xl font-semibold text-[#141418]">
-                Upcoming Site Visits
-              </h2>
-              <Link href="/app/admin/visits" className="text-xs font-semibold text-[#8A6D3B] hover:underline">
-                Manage Visits →
-              </Link>
-            </div>
-            {upcomingVisits.length === 0 ? (
-              <p className="text-sm text-[#5D5850]">No upcoming site visits scheduled.</p>
-            ) : (
-              <div className="space-y-3">
-                {upcomingVisits.map((v) => (
-                  <div
-                    key={v.id}
-                    className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6DFD3] text-xs space-y-1"
-                  >
-                    <p className="font-semibold text-sm text-[#141418]">{v.projectName}</p>
-                    <p className="text-[#5D5850]">
-                      Client: {v.customerName} ({v.customerPhone})
-                    </p>
-                    <p className="text-[#8A6D3B] font-medium">
-                      {new Date(v.scheduledAt).toLocaleString("en-IN")}
-                    </p>
-                  </div>
-                ))}
+          {canVisits && (
+            <div className="lg:col-span-5 bg-white border border-[#E6DFD3] rounded-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-2xl font-semibold text-[#141418]">
+                  Upcoming Site Visits
+                </h2>
+                <Link href="/app/admin/visits" className="text-xs font-semibold text-[#8A6D3B] hover:underline">
+                  Manage Visits →
+                </Link>
               </div>
-            )}
-          </div>
+              {upcomingVisits.length === 0 ? (
+                <p className="text-sm text-[#5D5850]">No upcoming site visits scheduled.</p>
+              ) : (
+                <div className="space-y-3">
+                  {upcomingVisits.map((v) => (
+                    <div
+                      key={v.id}
+                      className="p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6DFD3] text-xs space-y-1"
+                    >
+                      <p className="font-semibold text-sm text-[#141418]">{v.projectName}</p>
+                      <p className="text-[#5D5850]">
+                        Client: {v.customerName} ({v.customerPhone})
+                      </p>
+                      <p className="text-[#8A6D3B] font-medium">
+                        {new Date(v.scheduledAt).toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </AdminShell>

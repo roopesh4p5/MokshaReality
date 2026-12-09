@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { CheckCircle2, MessageCircle, Send } from "lucide-react";
+import { useToast } from "./ToastProvider";
 
 interface EnquiryFormProps {
   projectId?: string;
@@ -38,9 +39,9 @@ export function EnquiryForm({
       ? `Please share verified pricing, floor plans, and availability for ${projectName}.`
       : ""
   );
+  const toast = useToast();
   const [consent, setConsent] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{
     leadCode: string;
     whatsappUrl: string;
@@ -48,7 +49,6 @@ export function EnquiryForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     setSubmitting(true);
     try {
       const res = await fetch("/api/leads", {
@@ -73,12 +73,13 @@ export function EnquiryForm({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Unable to submit enquiry.");
+        toast.error("Enquiry failed", data.error || "Unable to submit enquiry.");
       } else {
         setSuccess({ leadCode: data.leadCode, whatsappUrl: data.whatsappUrl });
+        toast.success("Enquiry registered", `Reference: ${data.leadCode}`);
       }
     } catch {
-      setError("Network error. Please try again or reach us on WhatsApp.");
+      toast.error("Network error", "Please try again or reach us on WhatsApp.");
     } finally {
       setSubmitting(false);
     }
@@ -136,12 +137,6 @@ export function EnquiryForm({
         <h3 className="font-display text-2xl font-semibold text-[#141418]">{title}</h3>
         <p className="text-xs sm:text-sm text-[#5D5850] mt-1">{subtitle}</p>
       </div>
-
-      {error && (
-        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
-          {error}
-        </div>
-      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>

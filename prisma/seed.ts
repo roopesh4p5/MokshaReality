@@ -1,7 +1,22 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import {
+  loadEnvFiles,
+  maskDatabaseUrl,
+  resolveDatabaseUrls,
+} from "../src/lib/db-adapter.mjs";
 
-const prisma = new PrismaClient();
+const seedEnv = loadEnvFiles();
+const resolvedDb = resolveDatabaseUrls(seedEnv, { forProductionRuntime: false });
+const seedDatasourceUrl = resolvedDb.directUrl || resolvedDb.runtimeUrl;
+
+console.log(
+  `[seed] target=${resolvedDb.target} url=${maskDatabaseUrl(seedDatasourceUrl)}`
+);
+
+const prisma = new PrismaClient(
+  seedDatasourceUrl ? { datasourceUrl: seedDatasourceUrl } : undefined
+);
 
 async function main() {
   console.log("Seeding Bengaluru-focused Moksha Realty database...");
@@ -31,20 +46,20 @@ async function main() {
 
   const salesManager = await prisma.user.upsert({
     where: { email: "arjun.mehta@moksharealty.com" },
-    update: {},
+    update: { role: "ADMIN" },
     create: {
       name: "Arjun Mehta",
       email: "arjun.mehta@moksharealty.com",
       phone: "+91 98450 11223",
       passwordHash: teamPasswordHash,
-      role: "SALES_MANAGER",
+      role: "ADMIN",
       active: true,
     },
   });
 
   const salesExec = await prisma.user.upsert({
     where: { email: "priya.nair@moksharealty.com" },
-    update: {},
+    update: { role: "SALES_EXECUTIVE" },
     create: {
       name: "Priya Nair",
       email: "priya.nair@moksharealty.com",
@@ -57,13 +72,13 @@ async function main() {
 
   await prisma.user.upsert({
     where: { email: "content@moksharealty.com" },
-    update: {},
+    update: { role: "DIGITAL_MARKETING" },
     create: {
       name: "Rohan Kulkarni",
       email: "content@moksharealty.com",
       phone: "+91 98860 77889",
       passwordHash: teamPasswordHash,
-      role: "CONTENT_MANAGER",
+      role: "DIGITAL_MARKETING",
       active: true,
     },
   });
@@ -73,7 +88,7 @@ async function main() {
     where: { email: "roopesh4p5@gmail.com" },
     update: {
       passwordHash: roopeshPasswordHash,
-      role: "ADMIN",
+      role: "SUPER_ADMIN",
       active: true,
     },
     create: {
@@ -81,7 +96,7 @@ async function main() {
       email: "roopesh4p5@gmail.com",
       phone: null,
       passwordHash: roopeshPasswordHash,
-      role: "ADMIN",
+      role: "SUPER_ADMIN",
       active: true,
     },
   });

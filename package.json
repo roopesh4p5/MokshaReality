@@ -3,12 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --webpack",
+    "dev": "node scripts/dev.mjs",
     "build": "next build --webpack",
     "vercel-build": "node scripts/vercel-build.mjs",
     "start": "next start",
     "lint": "eslint",
-    "postinstall": "prisma generate"
+    "db:sync": "node scripts/db-sync.mjs --local",
+    "db:sync:supabase": "node scripts/db-sync.mjs --supabase --require-remote",
+    "db:status": "node scripts/db-sync.mjs --status",
+    "db:check": "node scripts/pre-push-check.mjs",
+    "hooks:install": "node scripts/install-hooks.mjs",
+    "postinstall": "prisma generate && node scripts/install-hooks.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { ImageUploadManager } from "./ImageUploadManager";
 import { ComboboxEntityOption, SmartEntityCombobox } from "./SmartEntityCombobox";
+import { useToast } from "./ToastProvider";
 import {
   CanonicalColumnKey,
   ColumnMapping,
@@ -103,9 +104,9 @@ export function AdminBulkUploadClient({
   const [rawRows, setRawRows] = useState<Record<string, string>[]>([]);
   const [mapping, setMapping] = useState<ColumnMapping>({});
 
+  const toast = useToast();
   const [analyzing, setAnalyzing] = useState(false);
   const [committing, setCommitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [items, setItems] = useState<EditablePreviewItem[]>([]);
   const [summary, setSummary] = useState<PreviewSummary | null>(null);
@@ -125,7 +126,7 @@ export function AdminBulkUploadClient({
     });
     const data = await res.json();
     if (!res.ok) {
-      setErrorMsg(data.error || "Unable to create builder.");
+      toast.error("Could not create builder", data.error || "Unable to create builder.");
       return null;
     }
     const b: LookupBuilder = data.builder;
@@ -134,6 +135,7 @@ export function AdminBulkUploadClient({
         ? prev
         : [...prev, b].sort((a, z) => a.name.localeCompare(z.name))
     );
+    toast.success(`Added builder "${b.name}"`);
     return b;
   }
 
@@ -149,7 +151,7 @@ export function AdminBulkUploadClient({
     });
     const data = await res.json();
     if (!res.ok) {
-      setErrorMsg(data.error || "Unable to create locality.");
+      toast.error("Could not create locality", data.error || "Unable to create locality.");
       return null;
     }
     const loc: LookupLocality = data.locality;
@@ -158,6 +160,7 @@ export function AdminBulkUploadClient({
         ? prev
         : [...prev, loc].sort((a, z) => a.name.localeCompare(z.name))
     );
+    toast.success(`Added locality "${loc.name}"`);
     return loc;
   }
 
@@ -170,7 +173,7 @@ export function AdminBulkUploadClient({
       (r) => Array.isArray(r) && r.filter((cell) => String(cell ?? "").trim() !== "").length >= 2
     );
     if (headerRowIndex === -1) {
-      setErrorMsg("No header row with at least 2 columns found in this sheet.");
+      toast.error("Invalid spreadsheet", "No header row with at least 2 columns found in this sheet.");
       return;
     }
 
@@ -202,24 +205,23 @@ export function AdminBulkUploadClient({
     }
 
     if (parsedRows.length === 0) {
-      setErrorMsg("This sheet has headers, but no data rows were found.");
+      toast.error("Empty sheet", "This sheet has headers, but no data rows were found.");
       return;
     }
 
-    setErrorMsg(null);
     setHeaders(uniqueHeaders);
     setRawRows(parsedRows);
     setMapping(inferColumnMapping(uniqueHeaders));
     setStep(2);
+    toast.success(`Loaded ${parsedRows.length} rows from "${sheetName}"`);
   }
 
   async function handleFileSelected(file: File) {
-    setErrorMsg(null);
     try {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: "array" });
       if (!wb.SheetNames.length) {
-        setErrorMsg("No sheets found in the uploaded file.");
+        toast.error("No sheets found", "No sheets found in the uploaded file.");
         return;
       }
       setFileName(file.name);
@@ -228,21 +230,20 @@ export function AdminBulkUploadClient({
       setSelectedSheet(wb.SheetNames[0]);
       extractSheetRows(wb, wb.SheetNames[0]);
     } catch {
-      setErrorMsg("Unable to read this spreadsheet. Please upload a valid .xlsx, .xls, or .csv file.");
+      toast.error("Read error", "Please upload a valid .xlsx, .xls, or .csv file.");
     }
   }
 
   function handlePasteContinue() {
-    setErrorMsg(null);
     if (!pastedText.trim()) {
-      setErrorMsg("Please paste tab-separated or CSV data from Excel or Google Sheets.");
+      toast.warning("Nothing pasted", "Please paste tab-separated or CSV data from Excel or Google Sheets.");
       return;
     }
     try {
       const wb = XLSX.read(pastedText, { type: "string" });
       const firstSheet = wb.SheetNames[0];
       if (!firstSheet) {
-        setErrorMsg("Could not parse the pasted table.");
+        toast.error("Parse error", "Could not parse the pasted table.");
         return;
       }
       setFileName("pasted-spreadsheet-data");
@@ -251,7 +252,7 @@ export function AdminBulkUploadClient({
       setSelectedSheet(firstSheet);
       extractSheetRows(wb, firstSheet);
     } catch {
-      setErrorMsg("Failed to parse pasted spreadsheet content.");
+      toast.error("Parse error", "Failed to parse pasted spreadsheet content.");
     }
   }
 
@@ -278,10 +279,9 @@ export function AdminBulkUploadClient({
 
   async function handleAnalyzeSheet() {
     if (!mapping.title) {
-      setErrorMsg("Please map a column to Project Name.");
+      toast.warning("Missing column mapping", "Please map a column to Project Name.");
       return;
     }
-    setErrorMsg(null);
     setAnalyzing(true);
     try {
       const res = await fetch("/api/projects/bulk-upload/preview", {
@@ -291,7 +291,7 @@ export function AdminBulkUploadClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || "Failed to analyze spreadsheet.");
+        toast.error("Analysis failed", data.error || "Failed to analyze spreadsheet.");
         return;
       }
 
@@ -312,8 +312,9 @@ export function AdminBulkUploadClient({
       );
       setActiveFilter("ALL");
       setStep(3);
+      toast.success(`Analyzed ${previewRows.length} rows`);
     } catch {
-      setErrorMsg("Network error while analyzing spreadsheet.");
+      toast.error("Network error", "Failed while analyzing spreadsheet.");
     } finally {
       setAnalyzing(false);
     }
@@ -363,7 +364,6 @@ export function AdminBulkUploadClient({
   }
 
   async function handleCommitImport() {
-    setErrorMsg(null);
     setCommitting(true);
     try {
       const res = await fetch("/api/projects/bulk-upload/commit", {
@@ -381,13 +381,18 @@ export function AdminBulkUploadClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || "Failed to import projects.");
+        toast.error("Import failed", data.error || "Failed to import projects.");
         return;
       }
-      setCommitResult(data as CommitResponse);
+      const result = data as CommitResponse;
+      setCommitResult(result);
       setStep(4);
+      toast.success(
+        "Import completed",
+        `${result.created.length} created · ${result.updated.length} updated`
+      );
     } catch {
-      setErrorMsg("Network error while committing import.");
+      toast.error("Network error", "Failed while committing import.");
     } finally {
       setCommitting(false);
     }
@@ -428,7 +433,6 @@ export function AdminBulkUploadClient({
     setItems([]);
     setSummary(null);
     setCommitResult(null);
-    setErrorMsg(null);
   }
 
   return (
@@ -489,13 +493,6 @@ export function AdminBulkUploadClient({
         })}
       </div>
 
-      {errorMsg && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm flex items-start gap-2.5">
-          <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-rose-600" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
-
       {/* STEP 1: UPLOAD OR PASTE */}
       {step === 1 && (
         <div className="bg-white border border-[#E6DFD3] rounded-3xl p-6 sm:p-8 space-y-6 shadow-sm">
@@ -510,7 +507,7 @@ export function AdminBulkUploadClient({
               }`}
             >
               <FileSpreadsheet className="w-4 h-4 text-[#C8A46B]" />
-              Upload Excel / CSV File
+              Upload File
             </button>
             <button
               type="button"
@@ -522,7 +519,7 @@ export function AdminBulkUploadClient({
               }`}
             >
               <ClipboardPaste className="w-4 h-4 text-[#C8A46B]" />
-              Paste Directly from Excel / Sheets
+              Paste Table
             </button>
           </div>
 
@@ -686,12 +683,12 @@ export function AdminBulkUploadClient({
               {analyzing ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin text-[#C8A46B]" />
-                  Parsing &amp; Scanning for Duplicates...
+                  Analyzing...
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4 text-[#C8A46B]" />
-                  Analyze Sheet &amp; Detect Duplicates
+                  Analyze Sheet
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
@@ -711,9 +708,9 @@ export function AdminBulkUploadClient({
                 {summary.totalRows}
               </p>
             </div>
-            <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4">
-              <span className="text-[11px] text-emerald-800 font-medium">Brand New Projects</span>
-              <p className="font-display text-3xl font-semibold text-emerald-900">
+            <div className="bg-white border border-[#E6DFD3] rounded-2xl p-4">
+              <span className="text-[11px] text-[#6E685F] font-medium">Brand New Projects</span>
+              <p className="font-display text-3xl font-semibold text-[#141418]">
                 {summary.newCount}
               </p>
             </div>
@@ -1358,7 +1355,7 @@ export function AdminBulkUploadClient({
                   </>
                 ) : (
                   <>
-                    Confirm &amp; Import ({counts.create + counts.update})
+                    Import ({counts.create + counts.update})
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
