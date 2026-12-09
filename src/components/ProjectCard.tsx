@@ -7,7 +7,6 @@ import {
   MapPin,
   Heart,
   Scale,
-  MessageCircle,
   ArrowUpRight,
   ShieldCheck,
   Clock,
@@ -15,7 +14,6 @@ import {
 import {
   PROJECT_STATUS_META,
   RERA_STATUS_LABELS,
-  buildProjectWhatsAppUrl,
   safeJsonParse,
 } from "@/lib/constants";
 import { useUserPreferences } from "./UserPreferencesProvider";
@@ -171,24 +169,14 @@ export function ProjectCard({ project }: { project: ProjectCardData }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 pt-1">
+        <div className="pt-1">
           <Link
             href={`/projects/${project.slug}`}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#121216] text-[#FAF8F5] text-xs font-semibold hover:bg-[#26262E] transition"
+            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#121216] text-[#FAF8F5] text-xs font-semibold hover:bg-[#26262E] transition"
           >
             View Details
             <ArrowUpRight className="w-3.5 h-3.5 text-[#C8A46B]" />
           </Link>
-          <a
-            href={buildProjectWhatsAppUrl(project.title, project.locality.name)}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`WhatsApp enquiry for ${project.title}`}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-full border border-[#E6DFD3] bg-[#FAF8F5] text-[#1A1A1F] text-xs font-semibold hover:border-emerald-600 hover:text-emerald-800 transition"
-          >
-            <MessageCircle className="w-4 h-4 text-emerald-700" />
-            WhatsApp
-          </a>
         </div>
       </div>
     </article>

@@ -7,11 +7,10 @@ import {
   Download,
   CalendarClock,
   MessageCircle,
-  Phone,
   CheckCircle2,
   X,
 } from "lucide-react";
-import { BRAND, buildProjectWhatsAppUrl } from "@/lib/constants";
+import { buildProjectWhatsAppUrl } from "@/lib/constants";
 import { useUserPreferences } from "./UserPreferencesProvider";
 import { useToast } from "./ToastProvider";
 
@@ -91,14 +90,6 @@ export function ProjectDetailActions({
         >
           <MessageCircle className="w-4 h-4" />
           WhatsApp
-        </a>
-
-        <a
-          href={BRAND.phoneHref}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#E6DFD3] bg-white text-[#141418] text-xs sm:text-sm font-semibold hover:border-[#C8A46B]"
-        >
-          <Phone className="w-4 h-4 text-[#C8A46B]" />
-          Call Neelima
         </a>
 
         <button

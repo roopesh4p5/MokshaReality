@@ -3,9 +3,9 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MessageCircle, Scale, X } from "lucide-react";
-import { buildWhatsAppUrl } from "@/lib/constants";
+import { Scale, X } from "lucide-react";
 import { useUserPreferences } from "./UserPreferencesProvider";
+import { AskNeelimaChat } from "./AskNeelimaChat";
 
 export function FloatingConcierge() {
   const pathname = usePathname();
@@ -47,19 +47,8 @@ export function FloatingConcierge() {
         </div>
       )}
 
-      {/* Floating WhatsApp CTA */}
-      <a
-        href={buildWhatsAppUrl()}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Chat with Neelima on WhatsApp"
-        className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2.5 px-4 py-3 rounded-full bg-[#134E3A] text-white shadow-xl border border-emerald-400/30 hover:bg-[#176148] transition group"
-      >
-        <MessageCircle className="w-5 h-5 text-emerald-200 group-hover:scale-110 transition" />
-        <span className="hidden sm:inline text-xs font-semibold tracking-wide">
-          Ask Neelima
-        </span>
-      </a>
+      {/* Ask Neelima AI Property Concierge */}
+      <AskNeelimaChat />
     </>
   );
 }
