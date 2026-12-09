@@ -33,7 +33,7 @@ function toSecurityRow(u: {
 
 export default async function AdminSecurityPage() {
   const session = await getAdminSession();
-  if (!session) redirect("/app/admin");
+  if (!session) redirect("/app/login");
 
   const canManageTeam = canManageTeamSecurity(session.role);
 
@@ -68,7 +68,7 @@ export default async function AdminSecurityPage() {
       : Promise.resolve([]),
   ]);
 
-  if (!meRecord) redirect("/app/admin");
+  if (!meRecord) redirect("/app/login");
 
   return (
     <AdminShell session={session}>

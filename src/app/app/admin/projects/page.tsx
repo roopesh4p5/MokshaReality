@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminProjectsPage() {
   const session = await getAdminSession();
-  if (!session) redirect("/app/admin");
+  if (!session) redirect("/app/login");
   if (!canAccessModule(session.role, "projects")) redirect("/app/admin");
 
   const [projects, builders, cities, localities] = await Promise.all([

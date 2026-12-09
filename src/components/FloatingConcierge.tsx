@@ -11,7 +11,7 @@ export function FloatingConcierge() {
   const pathname = usePathname();
   const { compareProjectIds, clearCompare } = useUserPreferences();
 
-  if (pathname?.startsWith("/app/admin")) {
+  if (pathname?.startsWith("/app")) {
     return null;
   }
 

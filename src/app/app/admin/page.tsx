@@ -17,7 +17,6 @@ import {
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AdminShell } from "@/components/AdminShell";
-import { AdminLoginView } from "@/components/AdminLoginView";
 import { LEAD_STAGES } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +24,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminOverviewPage() {
   const session = await getAdminSession();
   if (!session) {
-    return <AdminLoginView />;
+    redirect("/app/login");
   }
 
   // Sales Executives / Telecallers only access Lead CRM (assigned) & Site Visits (assigned).

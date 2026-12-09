@@ -71,6 +71,13 @@ export function isSalesExecutiveRole(role: UserRole): boolean {
   return role === "SALES_EXECUTIVE";
 }
 
+export function getDefaultWorkspaceRoute(role: UserRole | string): string {
+  if (role === "SALES_EXECUTIVE" || role === "SALES_MANAGER") {
+    return "/app/admin/leads";
+  }
+  return "/app/admin";
+}
+
 export function canAccessModule(
   role: UserRole,
   module: "projects" | "leads" | "users" | "visits" | "security"

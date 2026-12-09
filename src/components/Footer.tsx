@@ -10,7 +10,7 @@ import { BRAND, buildWhatsAppUrl, SERVICES_DATA } from "@/lib/constants";
 export function Footer() {
   const pathname = usePathname();
 
-  if (pathname?.startsWith("/app/admin")) {
+  if (pathname?.startsWith("/app")) {
     return null;
   }
 

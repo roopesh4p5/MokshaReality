@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { MokshaLogo } from "@/components/MokshaLogo";
 import { useToast } from "@/components/ToastProvider";
+import { getDefaultWorkspaceRoute } from "@/lib/roles";
 
 type LoginStep = "CREDENTIALS" | "ENROLL" | "RECOVERY_CODES" | "VERIFY";
 
@@ -75,6 +76,7 @@ export function AdminLoginView() {
         setStep("VERIFY");
       } else {
         toast.success("Signed in");
+        router.replace(getDefaultWorkspaceRoute(data.user?.role || ""));
         router.refresh();
       }
     } catch {
@@ -124,6 +126,7 @@ export function AdminLoginView() {
         return;
       }
       toast.success("Welcome back");
+      router.replace(getDefaultWorkspaceRoute(data.user?.role || authUser?.role || ""));
       router.refresh();
     } catch {
       toast.error("Network error", "Unable to verify 2FA code.");
@@ -363,7 +366,10 @@ export function AdminLoginView() {
 
             <button
               type="button"
-              onClick={() => router.refresh()}
+              onClick={() => {
+                router.replace(getDefaultWorkspaceRoute(authUser?.role || ""));
+                router.refresh();
+              }}
               className="w-full py-3 rounded-full bg-[#C8A46B] text-[#121216] text-sm font-semibold hover:bg-[#D5B57D] transition"
             >
               Continue

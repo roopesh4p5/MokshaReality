@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminSubmissionsPage() {
   const session = await getAdminSession();
-  if (!session) redirect("/app/admin");
+  if (!session) redirect("/app/login");
   if (!canAccessModule(session.role, "projects")) redirect("/app/admin");
 
   const submissions = await prisma.ownerSubmission.findMany({

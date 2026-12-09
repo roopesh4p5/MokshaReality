@@ -87,7 +87,7 @@ export function Navbar() {
   const [mobileExpanded, setMobileExpanded] = useState<string | null>("properties");
   const { savedProjectIds, compareProjectIds } = useUserPreferences();
 
-  if (pathname?.startsWith("/app/admin")) {
+  if (pathname?.startsWith("/app")) {
     return null;
   }
 

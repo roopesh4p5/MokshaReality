@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { MokshaLogo } from "@/components/MokshaLogo";
 import { useToast } from "@/components/ToastProvider";
-import { formatRoleLabel } from "@/lib/roles";
+import { formatRoleLabel, getDefaultWorkspaceRoute } from "@/lib/roles";
 
 type InviteStep = "LOADING" | "ERROR" | "SET_PASSWORD" | "ENROLL" | "RECOVERY_CODES";
 
@@ -127,7 +127,7 @@ export function InviteOnboardingClient() {
         toast.success("Password saved", "Now register your 2FA authenticator app.");
       } else {
         toast.success("Account activated");
-        router.push("/app/admin");
+        router.replace(getDefaultWorkspaceRoute(data.user?.role || userInfo?.role || ""));
         router.refresh();
       }
     } catch {
@@ -257,7 +257,7 @@ export function InviteOnboardingClient() {
               </div>
             </div>
             <Link
-              href="/app/admin"
+              href="/app/login"
               className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-full bg-[#C8A46B] text-[#121216] text-xs font-semibold hover:bg-[#D5B57D]"
             >
               Go to Workspace Sign In
@@ -477,7 +477,7 @@ export function InviteOnboardingClient() {
             <button
               type="button"
               onClick={() => {
-                router.push("/app/admin");
+                router.replace(getDefaultWorkspaceRoute(userInfo?.role || ""));
                 router.refresh();
               }}
               className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-full bg-[#C8A46B] text-[#121216] text-sm font-semibold hover:bg-[#D5B57D] transition"

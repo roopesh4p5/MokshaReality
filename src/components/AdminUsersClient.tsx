@@ -16,6 +16,8 @@ import {
   Check,
   Clock,
   AlertTriangle,
+  UserCheck,
+  Loader2,
 } from "lucide-react";
 import { TEAM_ROLE_OPTIONS, formatRoleLabel } from "@/lib/roles";
 import {
@@ -473,56 +475,75 @@ export function AdminUsersClient({
                           : meta.hint}
                     </p>
                   </td>
-                  <td className="p-4 text-right">
-                    <div className="inline-flex flex-wrap justify-end items-center gap-2">
+                  <td className="p-4 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center justify-end gap-1.5">
                       {!user.hasPassword && user.active && (
                         <button
                           type="button"
                           disabled={resendingId === user.id}
                           onClick={() => handleResendInvite(user)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#C8A46B] bg-[#FAF6EE] text-[#6F5426] text-xs font-semibold hover:bg-[#F3E9D4] disabled:opacity-50"
+                          title={resendingId === user.id ? "Sending invite..." : "Resend invite email"}
+                          aria-label={resendingId === user.id ? "Sending invite" : "Resend invite email"}
+                          className="w-8 h-8 rounded-full inline-flex items-center justify-center border border-[#C8A46B] bg-[#FAF6EE] text-[#6F5426] hover:bg-[#F3E9D4] disabled:opacity-50 transition"
                         >
-                          <Send className="w-3 h-3" />
-                          {resendingId === user.id ? "Sending..." : "Resend Invite"}
+                          {resendingId === user.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Send className="w-3.5 h-3.5" />
+                          )}
                         </button>
                       )}
                       {freshInviteLink && !user.hasPassword && (
                         <button
                           type="button"
                           onClick={() => handleCopyInviteLink(user.id)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#D8CFC0] text-xs font-medium hover:border-[#C8A46B]"
+                          title={copiedUserId === user.id ? "Invite link copied" : "Copy invite link"}
+                          aria-label="Copy invite link"
+                          className="w-8 h-8 rounded-full inline-flex items-center justify-center border border-[#D8CFC0] text-[#4B463F] hover:border-[#C8A46B] hover:text-[#141418] transition"
                         >
                           {copiedUserId === user.id ? (
-                            <Check className="w-3 h-3 text-emerald-700" />
+                            <Check className="w-3.5 h-3.5 text-emerald-700" />
                           ) : (
-                            <Copy className="w-3 h-3" />
+                            <Copy className="w-3.5 h-3.5" />
                           )}
-                          {copiedUserId === user.id ? "Copied" : "Copy Link"}
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => openEdit(user)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#D8CFC0] text-xs font-medium hover:border-[#C8A46B]"
+                        title="Edit user"
+                        aria-label="Edit user"
+                        className="w-8 h-8 rounded-full inline-flex items-center justify-center border border-[#D8CFC0] text-[#4B463F] hover:border-[#C8A46B] hover:text-[#141418] transition"
                       >
-                        <Pencil className="w-3 h-3" /> Edit
+                        <Pencil className="w-3.5 h-3.5" />
                       </button>
                       {!isSelf && (
                         <>
                           <button
                             type="button"
                             onClick={() => handleToggleActive(user)}
-                            className="px-3 py-1.5 rounded-full border border-[#D8CFC0] text-xs font-medium hover:border-[#121216]"
+                            title={user.active ? "Deactivate user" : "Activate user"}
+                            aria-label={user.active ? "Deactivate user" : "Activate user"}
+                            className={`w-8 h-8 rounded-full inline-flex items-center justify-center border transition ${
+                              user.active
+                                ? "border-[#D8CFC0] text-[#6E685F] hover:border-amber-500 hover:text-amber-700"
+                                : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                            }`}
                           >
-                            {user.active ? "Deactivate" : "Activate"}
+                            {user.active ? (
+                              <Ban className="w-3.5 h-3.5" />
+                            ) : (
+                              <UserCheck className="w-3.5 h-3.5" />
+                            )}
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteUser(user)}
                             title="Remove user"
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100"
+                            aria-label="Remove user"
+                            className="w-8 h-8 rounded-full inline-flex items-center justify-center border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition"
                           >
-                            <Trash2 className="w-3 h-3" /> Remove
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </>
                       )}

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminBulkUploadPage() {
   const session = await getAdminSession();
-  if (!session) redirect("/app/admin");
+  if (!session) redirect("/app/login");
   if (!canAccessModule(session.role, "projects")) redirect("/app/admin");
 
   const [builders, cities, localities] = await Promise.all([

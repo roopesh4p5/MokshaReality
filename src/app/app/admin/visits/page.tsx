@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminVisitsPage() {
   const session = await getAdminSession();
-  if (!session) redirect("/app/admin");
+  if (!session) redirect("/app/login");
   if (!canAccessModule(session.role, "visits")) redirect("/app/admin");
 
   const isSalesExec = isSalesExecutiveRole(session.role);

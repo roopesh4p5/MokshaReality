@@ -91,7 +91,7 @@ Copy `.env.example` to `.env` (or `.env.local`) and fill in the required values:
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) for the public site and [http://localhost:3000/app/admin](http://localhost:3000/app/admin) for the Admin Portal.
+Open [http://localhost:3000](http://localhost:3000) for the public site and [http://localhost:3000/app/login](http://localhost:3000/app/login) for Team Sign In (`/app/admin` for the workspace).
 
 ---
 

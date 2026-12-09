@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminUsersPage() {
   const session = await getAdminSession();
-  if (!session) redirect("/app/admin");
+  if (!session) redirect("/app/login");
   if (!canManageUsers(session.role)) redirect("/app/admin");
 
   const users = await prisma.user.findMany({
