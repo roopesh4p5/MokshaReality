@@ -11,7 +11,17 @@ async function main() {
   const rawArgs = process.argv.slice(2);
   const skipSync =
     process.env.SKIP_DB_SYNC === "1" || rawArgs.includes("--skip-db-sync");
-  const nextArgs = rawArgs.filter((arg) => arg !== "--skip-db-sync");
+  const nextArgs = [];
+  for (const arg of rawArgs) {
+    if (arg === "--skip-db-sync" || arg === "--") continue;
+    if (arg === "--host") {
+      nextArgs.push("--hostname");
+    } else if (arg.startsWith("--host=")) {
+      nextArgs.push(`--hostname=${arg.slice("--host=".length)}`);
+    } else {
+      nextArgs.push(arg);
+    }
+  }
 
   const env = loadEnvFiles({ cwd: ROOT_DIR, mode: "development", baseEnv: process.env });
   const resolved = resolveDatabaseUrls(env, {

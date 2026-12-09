@@ -25,6 +25,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
     }
 
+    if (!user.passwordHash) {
+      return NextResponse.json(
+        {
+          error:
+            "Your account invitation is pending. Please open the invite link sent to your email to set your password.",
+        },
+        { status: 401 }
+      );
+    }
+
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });

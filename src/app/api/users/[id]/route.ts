@@ -2,24 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { canManageUsers, getAdminSession, isValidTeamRole } from "@/lib/auth";
-
-const USER_SELECT = {
-  id: true,
-  name: true,
-  email: true,
-  phone: true,
-  role: true,
-  active: true,
-  totpEnabled: true,
-  createdAt: true,
-  _count: {
-    select: {
-      assignedLeads: true,
-      siteVisits: true,
-      addedLeads: true,
-    },
-  },
-} as const;
+import { serializeTeamUser, TEAM_USER_DB_SELECT } from "@/lib/user-serializer";
 
 export async function PATCH(
   req: NextRequest,
@@ -30,7 +13,10 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!canManageUsers(session.role)) {
-    return NextResponse.json({ error: "Forbidden: Super Admin access required." }, { status: 403 });
+    return NextResponse.json(
+      { error: "Forbidden: Super Admin access required." },
+      { status: 403 }
+    );
   }
 
   try {
@@ -46,7 +32,10 @@ export async function PATCH(
     if (body.name !== undefined) {
       const name = String(body.name).trim();
       if (name.length < 2) {
-        return NextResponse.json({ error: "Full name must be at least 2 characters." }, { status: 400 });
+        return NextResponse.json(
+          { error: "Full name must be at least 2 characters." },
+          { status: 400 }
+        );
       }
       updateData.name = name;
     }
@@ -111,15 +100,19 @@ export async function PATCH(
         );
       }
       updateData.passwordHash = await bcrypt.hash(password, 10);
+      updateData.passwordSetAt = new Date();
+      updateData.inviteTokenHash = null;
+      updateData.inviteExpiresAt = null;
+      updateData.inviteEmailError = null;
     }
 
     const updated = await prisma.user.update({
       where: { id },
       data: updateData,
-      select: USER_SELECT,
+      select: TEAM_USER_DB_SELECT,
     });
 
-    return NextResponse.json({ user: updated });
+    return NextResponse.json({ user: serializeTeamUser(updated) });
   } catch (err) {
     console.error("Update user error:", err);
     return NextResponse.json({ error: "Unable to update user." }, { status: 500 });
@@ -135,7 +128,10 @@ export async function DELETE(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   if (!canManageUsers(session.role)) {
-    return NextResponse.json({ error: "Forbidden: Super Admin access required." }, { status: 403 });
+    return NextResponse.json(
+      { error: "Forbidden: Super Admin access required." },
+      { status: 403 }
+    );
   }
 
   try {

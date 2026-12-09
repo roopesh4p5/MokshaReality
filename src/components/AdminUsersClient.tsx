@@ -10,26 +10,22 @@ import {
   X,
   CheckCircle2,
   Ban,
+  Mail,
+  Send,
+  Copy,
+  Check,
+  Clock,
+  AlertTriangle,
 } from "lucide-react";
 import { TEAM_ROLE_OPTIONS, formatRoleLabel } from "@/lib/roles";
+import {
+  ONBOARDING_STATUS_META,
+  TeamUserRow,
+  UserOnboardingStatus,
+  deriveUserOnboardingStatus,
+} from "@/lib/user-status";
 import { useDialog } from "./DialogProvider";
 import { useToast } from "./ToastProvider";
-
-export interface TeamUserRow {
-  id: string;
-  name: string;
-  email: string;
-  phone: string | null;
-  role: string;
-  active: boolean;
-  totpEnabled: boolean;
-  createdAt: string;
-  _count: {
-    assignedLeads: number;
-    siteVisits: number;
-    addedLeads: number;
-  };
-}
 
 const ROLE_BADGE_STYLES: Record<string, string> = {
   SUPER_ADMIN: "bg-[#121216] text-[#E6C994] border-[#C8A46B]/60",
@@ -37,6 +33,30 @@ const ROLE_BADGE_STYLES: Record<string, string> = {
   DIGITAL_MARKETING: "bg-purple-50 text-purple-900 border-purple-200",
   SALES_EXECUTIVE: "bg-emerald-50 text-emerald-900 border-emerald-200",
 };
+
+function formatShortTimestamp(iso: string | null): string {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleString("en-IN", {
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function StatusIcon({ status }: { status: UserOnboardingStatus }) {
+  if (status === "ACTIVE") return <CheckCircle2 className="w-3 h-3" />;
+  if (status === "INVITE_SENT") return <Mail className="w-3 h-3" />;
+  if (status === "PENDING_2FA" || status === "INVITE_EXPIRED") {
+    return <Clock className="w-3 h-3" />;
+  }
+  if (status === "INVITE_FAILED") return <AlertTriangle className="w-3 h-3" />;
+  return <Ban className="w-3 h-3" />;
+}
 
 export function AdminUsersClient({
   currentUserId,
@@ -50,14 +70,19 @@ export function AdminUsersClient({
   const [users, setUsers] = useState<TeamUserRow[]>(initialUsers);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | UserOnboardingStatus>("ALL");
 
-  // Create modal state
+  // Invite links returned by create/resend in this session (handy fallback if SMTP is not yet set)
+  const [inviteLinks, setInviteLinks] = useState<Record<string, string>>({});
+  const [copiedUserId, setCopiedUserId] = useState<string | null>(null);
+  const [resendingId, setResendingId] = useState<string | null>(null);
+
+  // Create (Invite) modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createName, setCreateName] = useState("");
   const [createEmail, setCreateEmail] = useState("");
   const [createPhone, setCreatePhone] = useState("");
   const [createRole, setCreateRole] = useState("SALES_EXECUTIVE");
-  const [createPassword, setCreatePassword] = useState("");
   const [saving, setSaving] = useState(false);
 
   // Edit modal state
@@ -83,16 +108,20 @@ export function AdminUsersClient({
   const filtered = useMemo(() => {
     return users.filter((u) => {
       if (roleFilter !== "ALL" && u.role !== roleFilter) return false;
+      const onboardingStatus = deriveUserOnboardingStatus(u);
+      if (statusFilter !== "ALL" && onboardingStatus !== statusFilter) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
-        const hay = `${u.name} ${u.email} ${u.phone || ""} ${formatRoleLabel(u.role)}`.toLowerCase();
+        const statusLabel = ONBOARDING_STATUS_META[onboardingStatus].label;
+        const hay =
+          `${u.name} ${u.email} ${u.phone || ""} ${formatRoleLabel(u.role)} ${statusLabel}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [users, roleFilter, search]);
+  }, [users, roleFilter, statusFilter, search]);
 
-  async function handleCreateUser(e: React.FormEvent) {
+  async function handleInviteUser(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     try {
@@ -104,30 +133,79 @@ export function AdminUsersClient({
           email: createEmail,
           phone: createPhone || null,
           role: createRole,
-          password: createPassword,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error("Could not add user", data.error || "Unable to create user.");
+        toast.error("Could not invite user", data.error || "Unable to create user.");
         return;
       }
-      setUsers((prev) => [...prev, { ...data.user, createdAt: data.user.createdAt }]);
+
+      setUsers((prev) => [...prev, data.user]);
+      if (data.inviteUrl) {
+        setInviteLinks((prev) => ({ ...prev, [data.user.id]: data.inviteUrl }));
+      }
       setShowCreateModal(false);
       setCreateName("");
       setCreateEmail("");
       setCreatePhone("");
-      setCreatePassword("");
       setCreateRole("SALES_EXECUTIVE");
-      toast.success(
-        `Added ${data.user.name}`,
-        `${formatRoleLabel(data.user.role)} · They will set up 2FA on first sign-in.`
-      );
+
+      if (data.emailSent) {
+        toast.success(
+          `Invite emailed to ${data.user.name}`,
+          `${data.user.email} · Link valid for 48 hours.`
+        );
+      } else {
+        toast.warning(
+          `Added ${data.user.name} (Email not sent)`,
+          data.emailError || "Configure SMTP in .env or copy the invite link from the table."
+        );
+      }
     } catch {
-      toast.error("Network error", "Unable to create user right now.");
+      toast.error("Network error", "Unable to invite user right now.");
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleResendInvite(user: TeamUserRow) {
+    setResendingId(user.id);
+    try {
+      const res = await fetch(`/api/users/${user.id}/resend-invite`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error("Could not resend invite", data.error || "Failed to resend.");
+        return;
+      }
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? data.user : u)));
+      if (data.inviteUrl) {
+        setInviteLinks((prev) => ({ ...prev, [user.id]: data.inviteUrl }));
+      }
+      if (data.emailSent) {
+        toast.success(`Invite resent to ${user.email}`);
+      } else {
+        toast.warning(
+          "Invite link regenerated (Email failed)",
+          data.emailError || "Check SMTP settings or use Copy Link."
+        );
+      }
+    } catch {
+      toast.error("Network error", "Unable to resend invite right now.");
+    } finally {
+      setResendingId(null);
+    }
+  }
+
+  function handleCopyInviteLink(userId: string) {
+    const link = inviteLinks[userId];
+    if (!link) return;
+    navigator.clipboard.writeText(link);
+    setCopiedUserId(userId);
+    toast.info("Invite link copied to clipboard");
+    setTimeout(() => setCopiedUserId(null), 2000);
   }
 
   function openEdit(user: TeamUserRow) {
@@ -193,9 +271,7 @@ export function AdminUsersClient({
       return;
     }
     setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...data.user } : u)));
-    toast.success(
-      `${user.name} ${!user.active ? "activated" : "deactivated"}`
-    );
+    toast.success(`${user.name} ${!user.active ? "activated" : "deactivated"}`);
   }
 
   async function handleDeleteUser(user: TeamUserRow) {
@@ -237,7 +313,7 @@ export function AdminUsersClient({
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#121216] text-[#FAF8F5] text-xs font-semibold hover:bg-[#26262E] whitespace-nowrap"
         >
           <UserPlus className="w-4 h-4 text-[#C8A46B]" />
-          Add User
+          Invite Team User
         </button>
       </div>
 
@@ -287,7 +363,7 @@ export function AdminUsersClient({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, email, phone, or role..."
+            placeholder="Search by name, email, phone, role, or status..."
             className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs sm:text-sm"
           />
         </div>
@@ -303,11 +379,25 @@ export function AdminUsersClient({
             </option>
           ))}
         </select>
+        <select
+          value={statusFilter}
+          onChange={(e) =>
+            setStatusFilter(e.target.value as "ALL" | UserOnboardingStatus)
+          }
+          className="px-3 py-2 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5] text-xs font-medium"
+        >
+          <option value="ALL">All Statuses</option>
+          {(Object.keys(ONBOARDING_STATUS_META) as UserOnboardingStatus[]).map((key) => (
+            <option key={key} value={key}>
+              {ONBOARDING_STATUS_META[key].label}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Team Table */}
       <div className="bg-white border border-[#E6DFD3] rounded-2xl overflow-x-auto shadow-sm">
-        <table className="w-full text-left text-xs sm:text-sm min-w-[820px]">
+        <table className="w-full text-left text-xs sm:text-sm min-w-[920px]">
           <thead className="bg-[#FAF8F5] border-b border-[#E6DFD3] text-[11px] uppercase tracking-wider text-[#6E685F]">
             <tr>
               <th className="p-4">Team Member</th>
@@ -321,6 +411,10 @@ export function AdminUsersClient({
           <tbody className="divide-y divide-[#EFE9DF]">
             {filtered.map((user) => {
               const isSelf = user.id === currentUserId;
+              const status = deriveUserOnboardingStatus(user);
+              const meta = ONBOARDING_STATUS_META[status];
+              const freshInviteLink = inviteLinks[user.id];
+
               return (
                 <tr key={user.id} className="hover:bg-[#FAF8F5]/60">
                   <td className="p-4">
@@ -339,7 +433,8 @@ export function AdminUsersClient({
                   <td className="p-4">
                     <span
                       className={`inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-                        ROLE_BADGE_STYLES[user.role] || "bg-stone-100 text-stone-800 border-stone-200"
+                        ROLE_BADGE_STYLES[user.role] ||
+                        "bg-stone-100 text-stone-800 border-stone-200"
                       }`}
                     >
                       {formatRoleLabel(user.role)}
@@ -356,31 +451,55 @@ export function AdminUsersClient({
                       <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
                         <ShieldCheck className="w-3.5 h-3.5" /> Enabled
                       </span>
+                    ) : !user.hasPassword ? (
+                      <span className="text-[#8A8377]">Setup on invite</span>
                     ) : (
-                      <span className="text-[#8A8377]">Setup on login</span>
+                      <span className="text-amber-700">Setup on login</span>
                     )}
                   </td>
                   <td className="p-4">
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
-                        user.active
-                          ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                          : "bg-stone-100 text-stone-600 border border-stone-200"
-                      }`}
+                      title={user.inviteEmailError || meta.hint}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${meta.badgeClass}`}
                     >
-                      {user.active ? (
-                        <>
-                          <CheckCircle2 className="w-3 h-3" /> Active
-                        </>
-                      ) : (
-                        <>
-                          <Ban className="w-3 h-3" /> Inactive
-                        </>
-                      )}
+                      <StatusIcon status={status} />
+                      {meta.label}
                     </span>
+                    <p className="mt-1 text-[11px] text-[#6E685F] max-w-[220px] truncate">
+                      {status === "INVITE_SENT" && user.inviteSentAt
+                        ? `Sent ${formatShortTimestamp(user.inviteSentAt)}`
+                        : status === "INVITE_FAILED" && user.inviteEmailError
+                          ? user.inviteEmailError
+                          : meta.hint}
+                    </p>
                   </td>
                   <td className="p-4 text-right">
-                    <div className="inline-flex items-center gap-2">
+                    <div className="inline-flex flex-wrap justify-end items-center gap-2">
+                      {!user.hasPassword && user.active && (
+                        <button
+                          type="button"
+                          disabled={resendingId === user.id}
+                          onClick={() => handleResendInvite(user)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#C8A46B] bg-[#FAF6EE] text-[#6F5426] text-xs font-semibold hover:bg-[#F3E9D4] disabled:opacity-50"
+                        >
+                          <Send className="w-3 h-3" />
+                          {resendingId === user.id ? "Sending..." : "Resend Invite"}
+                        </button>
+                      )}
+                      {freshInviteLink && !user.hasPassword && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyInviteLink(user.id)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#D8CFC0] text-xs font-medium hover:border-[#C8A46B]"
+                        >
+                          {copiedUserId === user.id ? (
+                            <Check className="w-3 h-3 text-emerald-700" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                          {copiedUserId === user.id ? "Copied" : "Copy Link"}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => openEdit(user)}
@@ -416,7 +535,7 @@ export function AdminUsersClient({
         </table>
       </div>
 
-      {/* Add User Modal */}
+      {/* Invite User Modal (No Password) */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl border border-[#E6DFD3] w-full max-w-md p-6 space-y-5 shadow-2xl">
@@ -426,7 +545,7 @@ export function AdminUsersClient({
                   Super Admin
                 </p>
                 <h2 className="font-display text-2xl font-semibold text-[#141418]">
-                  Add Team User
+                  Invite Team User
                 </h2>
               </div>
               <button type="button" onClick={() => setShowCreateModal(false)}>
@@ -434,7 +553,14 @@ export function AdminUsersClient({
               </button>
             </div>
 
-            <form onSubmit={handleCreateUser} className="space-y-3.5 text-xs">
+            <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-[#E6DFD3] flex items-start gap-2.5 text-xs text-[#5D5850]">
+              <Mail className="w-4 h-4 text-[#8A6D3B] shrink-0 mt-0.5" />
+              <p>
+                No password is set by admin. We will email a secure 48-hour invite link so the user sets their own password, registers their 2FA Authenticator app, and enters the dashboard.
+              </p>
+            </div>
+
+            <form onSubmit={handleInviteUser} className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-medium text-[#5D5850] mb-1">Full Name *</label>
                 <input
@@ -447,7 +573,9 @@ export function AdminUsersClient({
               </div>
 
               <div>
-                <label className="block font-medium text-[#5D5850] mb-1">Email Address *</label>
+                <label className="block font-medium text-[#5D5850] mb-1">
+                  Email Address *
+                </label>
                 <input
                   required
                   type="email"
@@ -486,21 +614,6 @@ export function AdminUsersClient({
                 </p>
               </div>
 
-              <div>
-                <label className="block font-medium text-[#5D5850] mb-1">
-                  Temporary Password * (min 6 chars)
-                </label>
-                <input
-                  required
-                  type="password"
-                  minLength={6}
-                  value={createPassword}
-                  onChange={(e) => setCreatePassword(e.target.value)}
-                  placeholder="Enter initial password"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5]"
-                />
-              </div>
-
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
@@ -512,9 +625,10 @@ export function AdminUsersClient({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 py-2.5 rounded-full bg-[#121216] text-white font-semibold hover:bg-[#26262E] disabled:opacity-50"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-[#121216] text-white font-semibold hover:bg-[#26262E] disabled:opacity-50"
                 >
-                  {saving ? "Creating..." : "Create User"}
+                  <Send className="w-3.5 h-3.5 text-[#C8A46B]" />
+                  {saving ? "Sending Invite..." : "Send Invite Email"}
                 </button>
               </div>
             </form>
@@ -585,7 +699,7 @@ export function AdminUsersClient({
                   minLength={6}
                   value={editPassword}
                   onChange={(e) => setEditPassword(e.target.value)}
-                  placeholder="Optional new password"
+                  placeholder="Optional emergency password reset"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#E2DAD0] bg-[#FAF8F5]"
                 />
               </div>

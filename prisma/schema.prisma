@@ -18,6 +18,11 @@ model User {
   passwordHash      String
   role              String         @default("SALES_EXECUTIVE") // SUPER_ADMIN, ADMIN, DIGITAL_MARKETING, SALES_EXECUTIVE
   active            Boolean        @default(true)
+  inviteTokenHash   String?
+  inviteExpiresAt   DateTime?
+  inviteSentAt      DateTime?
+  inviteEmailError  String?
+  passwordSetAt     DateTime?
   totpEnabled       Boolean        @default(false)
   totpSecret        String?
   totpVerifiedAt    DateTime?

@@ -4,6 +4,7 @@ import { canManageUsers, getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminUsersClient } from "@/components/AdminUsersClient";
+import { serializeTeamUser, TEAM_USER_DB_SELECT } from "@/lib/user-serializer";
 
 export const dynamic = "force-dynamic";
 
@@ -13,23 +14,7 @@ export default async function AdminUsersPage() {
   if (!canManageUsers(session.role)) redirect("/app/admin");
 
   const users = await prisma.user.findMany({
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      role: true,
-      active: true,
-      totpEnabled: true,
-      createdAt: true,
-      _count: {
-        select: {
-          assignedLeads: true,
-          siteVisits: true,
-          addedLeads: true,
-        },
-      },
-    },
+    select: TEAM_USER_DB_SELECT,
     orderBy: [{ role: "asc" }, { name: "asc" }],
   });
 
@@ -38,10 +23,7 @@ export default async function AdminUsersPage() {
       <div className="max-w-7xl mx-auto">
         <AdminUsersClient
           currentUserId={session.userId}
-          initialUsers={users.map((u) => ({
-            ...u,
-            createdAt: u.createdAt.toISOString(),
-          }))}
+          initialUsers={users.map(serializeTeamUser)}
         />
       </div>
     </AdminShell>
