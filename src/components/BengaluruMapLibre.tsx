@@ -257,11 +257,16 @@ export function BengaluruMapLibre({
       const shortPrice = project.priceDisplay.split("–")[0].split("(")[0].trim();
       const isSelected = activeProject?.id === project.id;
 
+      // Outer wrapper belongs exclusively to MapLibre's inline `transform: translate(...)`
+      // so hover/active `scale-*` transforms on the inner button never overwrite coordinates.
+      const wrapper = document.createElement("div");
+      wrapper.style.zIndex = isSelected ? "20" : "1";
+
       const el = document.createElement("button");
       el.type = "button";
-      el.className = `px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-lg transition-transform cursor-pointer border ${
+      el.className = `px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-lg transition-transform duration-150 cursor-pointer border whitespace-nowrap ${
         isSelected
-          ? "bg-[#C8A46B] text-[#121216] border-[#121216] scale-110 z-20"
+          ? "bg-[#C8A46B] text-[#121216] border-[#121216] scale-110"
           : "bg-[#121216] text-[#FAF8F5] border-[#C8A46B]/80 hover:scale-105"
       }`;
       el.textContent = shortPrice;
@@ -277,7 +282,9 @@ export function BengaluruMapLibre({
         });
       });
 
-      const marker = new maplibregl.Marker({ element: el, anchor: "bottom" })
+      wrapper.appendChild(el);
+
+      const marker = new maplibregl.Marker({ element: wrapper, anchor: "bottom" })
         .setLngLat([project.longitude, project.latitude])
         .addTo(map);
 
